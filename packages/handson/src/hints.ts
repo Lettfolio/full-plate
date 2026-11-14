@@ -14,9 +14,18 @@ export function nextHint(session: HandsOnSession, state: GameState): Hint | unde
   const a = s.activeAction;
   if (a) {
     switch (a.verb) {
-      case "chop": return { text: `Tap ${KEY} as the slider crosses each knife mark`, stationId: a.stationId };
+      case "chop":
+        if (a.skip !== undefined) return { text: `Tap ${KEY} on each mark — but let the red one pass`, stationId: a.stationId };
+        return { text: `Tap ${KEY} as the slider crosses each knife mark`, stationId: a.stationId };
       case "cook": return { text: `Hold ${KEY} … let go when the needle is in the green`, stationId: a.stationId };
-      case "pour": return { text: `Hold ${KEY} to pour … let go at the dashed line`, stationId: a.stationId };
+      case "pour":
+        // Round 15 (F): a layered pour, and a small or large glass.
+        if (a.line2 !== undefined) {
+          return { text: a.stage === 1 ? `Hold ${KEY} again to top up to the top line` : a.stage === 2 ? `… let go on the top line` : `Hold ${KEY} … let go on the first line`, stationId: a.stationId };
+        }
+        if (a.mod?.kind === "size") return { text: `Hold ${KEY} … let go on the ${a.mod.word} line`, stationId: a.stationId };
+        return { text: `Hold ${KEY} to pour … let go at the dashed line`, stationId: a.stationId };
+      case "plate": return a.marks ? { text: `Tap ${KEY} as the slider crosses the mark to garnish`, stationId: a.stationId } : undefined;
       case "clear": return { text: `Tap ${KEY} to stack the plates`, stationId: a.stationId };
       default: return undefined;
     }
@@ -28,12 +37,12 @@ export function nextHint(session: HandsOnSession, state: GameState): Hint | unde
   };
 
   if (s.role === "chef") {
-    if (c?.kind === "raw") return { text: `Chop the ${profile(s, c.dishId).short} on the prep board`, stationId: "prep" };
+    if (c?.kind === "raw") return { text: `Chop the ${profile(s, c.dishId).short} on the prep board${c.mod?.kind === "skip" ? ` — no ${c.mod.word}` : ""}`, stationId: "prep" };
     if (c?.kind === "prepped") {
       const m = profile(s, c.dishId).method;
-      if (m === "none") return { text: "Cold dish — take it straight to the pass and plate it", stationId: "pass" };
+      if (m === "none") return { text: c.also ? "Cold dishes — take both straight to the pass" : "Cold dish — take it straight to the pass and plate it", stationId: "pass" };
       const where = m === "stove" ? "on the hob" : m === "oven" ? "in the oven" : "in the fryer";
-      return { text: `Cook it ${where}`, stationId: m };
+      return { text: c.also ? `Cook both ${where} — two pans, one go` : `Cook it ${where}`, stationId: m };
     }
     if (c?.kind === "cooked") return { text: "Plate it at the pass — shout “Service!”", stationId: "pass" };
     const next = openFoodTickets(s, state)[0];

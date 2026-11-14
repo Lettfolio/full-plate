@@ -21,6 +21,7 @@ import { coverDueTick, stationTickets } from "./station";
 import { shownSlot, sousLine, sousPose, type SousPending, type SousPose } from "./sous";
 import type { ActiveAction, HandsOnSession, Item, Station } from "./types";
 import { TUNING } from "./verbs";
+import { modFor, modTag } from "./levels";
 import { C, applyPalette, type Palette } from "./palette";
 import { alpha, clamp, dot, FONT, label, lerp, mix, radial, roundRect, type LabelOpts } from "./draw";
 import { LayerCache, layerKey } from "./layers";
@@ -721,7 +722,12 @@ function carried(ctx: CanvasRenderingContext2D, item: Item, ix0: number, iy: num
   }
   ctx.restore();
   if (item.kind !== "plates" && item.kind !== "dirty") {
-    label(ctx, profile(s, item.dishId).short, head.x, head.y, { align: "center", size: 13, weight: 900, colour: C.ink, stroke: C.paper });
+    // Round 15 (F): a second pan names both; a mod rides under the name in red.
+    label(ctx, item.also ? `${profile(s, item.dishId).short} + ${profile(s, item.also.dishId).short}` : profile(s, item.dishId).short, head.x, head.y, { align: "center", size: 13, weight: 900, colour: C.ink, stroke: C.paper });
+    if (item.mod) label(ctx, item.kind !== "raw" && item.wrong ? `${modTag(item.mod)} — oops` : modTag(item.mod), head.x, head.y - 15, { align: "center", size: 13, weight: 900, colour: C.tomatoDeep, stroke: C.paper });
+  } else if (item.kind === "plates" && item.plates.some((p) => p.mod)) {
+    const crossed = item.plates.some((p) => p.crossed);
+    label(ctx, crossed ? "nut-free — on a tray!" : "nut-free · alone", head.x, head.y, { align: "center", size: 13, weight: 900, colour: crossed ? C.tomatoDeep : C.basilDeep, stroke: C.paper });
   }
 }
 
@@ -801,7 +807,7 @@ function drawToasts(ctx: CanvasRenderingContext2D, s: HandsOnSession, m: ViewMet
 /** The timing widget for the verb in progress: a card above the player, big enough to read at a glance. */
 function drawActionWidget(ctx: CanvasRenderingContext2D, s: HandsOnSession, a: ActiveAction, m: ViewMetrics, P: PFn, keyName = "E") {
   const p = P(s.player.x, s.player.y);
-  const timed = a.verb === "chop" || a.verb === "cook" || a.verb === "pour" || a.verb === "clear";
+  const timed = a.verb === "chop" || a.verb === "cook" || a.verb === "pour" || a.verb === "clear" || (a.verb === "plate" && !!a.marks);
   if (!timed) {
     // short fixed verbs: a progress ring round the player
     const t = Math.min(1, a.t / a.dur);
@@ -821,21 +827,29 @@ function drawActionWidget(ctx: CanvasRenderingContext2D, s: HandsOnSession, a: A
   roundRect(ctx, x, y, W, H, 12); ctx.fill();
   ctx.shadowColor = "transparent"; ctx.stroke();
   const bx = x + 16, bw = W - 32, by = y + 32, bh = 20;
-  if (a.verb === "chop") {
-    label(ctx, `CHOP — tap ${keyName} on each mark`, x + W / 2, y + 21, { align: "center", size: 13, weight: 900, colour: C.ink });
-    ctx.fillStyle = "#d9b27c"; roundRect(ctx, bx, by, bw, bh, 6); ctx.fill();
+  if (a.verb === "chop" || a.verb === "plate") {
+    // Round 15 (F): the level's window (a.win); a red "leave it out" mark (a.skip) the knife must pass; the garnish tap.
+    const win = a.win ?? TUNING.chopWindow;
+    const garnish = a.verb === "plate";
+    const carriedMod = s.carrying && "mod" in s.carrying && s.carrying.mod?.kind === "skip" ? s.carrying.mod.word : undefined;
+    label(ctx, garnish ? `GARNISH — tap ${keyName} on the mark` : a.skip !== undefined ? "CHOP — let the red mark pass" : `CHOP — tap ${keyName} on each mark`, x + W / 2, y + 21, { align: "center", size: 13, weight: 900, colour: C.ink });
+    ctx.fillStyle = garnish ? "#e7e1d6" : "#d9b27c"; roundRect(ctx, bx, by, bw, bh, 6); ctx.fill();
     (a.marks ?? []).forEach((mk, i) => {
       const res = a.marked?.[i] ?? 0;
       const mx = bx + mk * bw;
-      ctx.fillStyle = res > 0 ? "rgba(60,122,55,0.35)" : res < 0 ? "rgba(217,71,47,0.3)" : "rgba(255,253,248,0.55)";
-      ctx.fillRect(mx - TUNING.chopWindow * bw, by, TUNING.chopWindow * bw * 2, bh);
-      ctx.fillStyle = res > 0 ? C.basilDeep : res < 0 ? C.red : C.ink;
+      const skip = i === a.skip;
+      ctx.fillStyle = skip ? (res === -2 ? "rgba(217,71,47,0.55)" : "rgba(217,71,47,0.22)") : res > 0 ? "rgba(60,122,55,0.35)" : res < 0 ? "rgba(217,71,47,0.3)" : "rgba(255,253,248,0.55)";
+      ctx.fillRect(mx - win * bw, by, win * bw * 2, bh);
+      ctx.fillStyle = skip ? C.tomatoDeep : res > 0 ? C.basilDeep : res < 0 ? C.red : C.ink;
       ctx.fillRect(mx - 1.5, by - 4, 3, bh + 8);
+      if (skip) { ctx.strokeStyle = C.tomatoDeep; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(mx - 6, by + 4); ctx.lineTo(mx + 6, by + bh - 4); ctx.moveTo(mx + 6, by + 4); ctx.lineTo(mx - 6, by + bh - 4); ctx.stroke(); }
     });
     const cx = bx + Math.min(1, a.t / a.dur) * bw;
     knife(ctx, cx, by + bh / 2);
-    const hits = (a.marked ?? []).filter((v) => v > 0).length;
-    label(ctx, `${hits}/${a.marks?.length ?? 0}`, x + W - 14, y + H - 9, { align: "right", size: 13, weight: 800, colour: C.inkSoft });
+    const counted = (a.marked ?? []).filter((_, i) => i !== a.skip);
+    const hits = counted.filter((v) => v > 0).length;
+    if (carriedMod && a.skip !== undefined) label(ctx, `no ${carriedMod}`, x + 14, y + H - 9, { size: 13, weight: 900, colour: C.tomatoDeep });
+    label(ctx, garnish ? (hits ? "Lovely" : "") : `${hits}/${counted.length}`, x + W - 14, y + H - 9, { align: "right", size: 13, weight: 800, colour: C.inkSoft });
   } else if (a.verb === "cook") {
     const needle = Math.min(1, a.t / a.dur);
     const [lo, hi] = a.band ?? [0.6, 0.75];
@@ -853,7 +867,9 @@ function drawActionWidget(ctx: CanvasRenderingContext2D, s: HandsOnSession, a: A
   } else if (a.verb === "pour") {
     const level = Math.min(1, a.t / a.dur);
     const line = a.line ?? 0.78;
-    label(ctx, "POUR — let go on the line", x + W / 2, y + 21, { align: "center", size: 13, weight: 900, colour: C.ink });
+    const title = a.line2 !== undefined ? (a.stage === 1 ? `Hold ${keyName} again to top up` : a.stage === 2 ? "TOP UP — let go on line 2" : "POUR — let go on line 1")
+      : a.mod?.kind === "size" ? `POUR — the ${a.mod.word} line` : "POUR — let go on the line";
+    label(ctx, title, x + W / 2, y + 21, { align: "center", size: 13, weight: 900, colour: C.ink });
     const gx = x + W / 2 - 22, gy = y + 30, gw = 44, gh = H - 40;
     ctx.fillStyle = "rgba(207,230,239,0.6)"; ctx.strokeStyle = C.inkSoft; ctx.lineWidth = 2;
     roundRect(ctx, gx, gy, gw, gh, 5); ctx.fill(); ctx.stroke();
@@ -862,7 +878,13 @@ function drawActionWidget(ctx: CanvasRenderingContext2D, s: HandsOnSession, a: A
     const ly = gy + gh - 2 - line * (gh - 4);
     ctx.setLineDash([4, 3]); ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(gx - 10, ly); ctx.lineTo(gx + gw + 10, ly); ctx.stroke(); ctx.setLineDash([]);
-    label(ctx, "line", gx + gw + 14, ly + 4, { size: 13, weight: 800, colour: C.inkSoft });
+    label(ctx, a.line2 !== undefined ? "1" : a.mod?.kind === "size" ? a.mod.word : "line", gx + gw + 14, ly + 4, { size: 13, weight: 800, colour: a.mod ? C.tomatoDeep : C.inkSoft });
+    if (a.line2 !== undefined) {
+      const ly2 = gy + gh - 2 - a.line2 * (gh - 4);
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = C.plum; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(gx - 10, ly2); ctx.lineTo(gx + gw + 10, ly2); ctx.stroke(); ctx.setLineDash([]);
+      label(ctx, "2", gx - 22, ly2 + 4, { size: 13, weight: 900, colour: C.plum });
+    }
   } else if (a.verb === "clear") {
     label(ctx, `CLEAR — tap ${keyName} to stack`, x + W / 2, y + 21, { align: "center", size: 13, weight: 900, colour: C.ink });
     const need = a.need ?? 3;
@@ -927,7 +949,8 @@ function drawHeader(ctx: CanvasRenderingContext2D, s: HandsOnSession, state: Gam
       const col = st === "ready" ? C.basil : st === "mine" ? C.amber : st === "ai" ? C.steelDark : C.inkFaint;
       if (st === "open") { ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(tx0 + 4, yy - 4.5, 4, 0, Math.PI * 2); ctx.stroke(); }
       else dot(ctx, tx0 + 4, yy - 4.5, 4.4, col);
-      label(ctx, profile(s, t.dishId).short, tx0 + 14, yy, { size: 14, weight: 800, colour: st === "ready" ? C.basilDeep : C.ink, maxW: slipW - 20 - (tx0 + slipW / 2) });
+      const md = s.opts.level !== undefined ? modFor(s, t, profile(s, t.dishId).method === "pour") : undefined;
+      label(ctx, `${md ? "! " : ""}${profile(s, t.dishId).short}`, tx0 + 14, yy, { size: 14, weight: 800, colour: md ? C.tomatoDeep : st === "ready" ? C.basilDeep : C.ink, maxW: slipW - 20 - (tx0 + slipW / 2) });
     });
     if (tks.length > 3 && (!own || own === "hers")) label(ctx, `+${tks.length - 3}`, slipW / 2 - 5, 19, { align: "right", size: 13, weight: 900, colour: C.tomatoDeep });
     // Round 7: a draining bar along the bottom — how long the slip can still wait, without reading a number.
@@ -943,10 +966,12 @@ function drawHeader(ctx: CanvasRenderingContext2D, s: HandsOnSession, state: Gam
   // HUD
   const hx = m.w - hudW - 6;
   ctx.fillStyle = C.ink; roundRect(ctx, hx, 6, hudW, m.header - 14, 12); ctx.fill();
-  const roleName = s.role === "chef" ? "CHEF" : s.role === "server" ? "SERVER" : "BAR";
+  // Round 15 (F): the streak takes the role pill's place while one is running (the role is in the shift bar).
+  const streak = s.rhythm && s.rhythm.streak >= 2 ? s.rhythm.streak : 0;
+  const roleName = streak ? `STREAK ${streak}` : s.role === "chef" ? "CHEF" : s.role === "server" ? "SERVER" : "BAR";
   ctx.fillStyle = s.role === "chef" ? C.tomato : s.role === "server" ? C.basil : C.plum;
   roundRect(ctx, hx + 8, 14, 72, 22, 11); ctx.fill();
-  label(ctx, roleName, hx + 44, 30, { align: "center", size: 13, weight: 900, colour: C.paper, spacing: 1 });
+  label(ctx, roleName, hx + 44, 30, { align: "center", size: 13, weight: 900, colour: streak ? C.gold : C.paper, spacing: streak ? 0 : 1, ...(streak ? { maxW: 68 } : {}) });
   label(ctx, `${s.score.points}`, hx + 40, 58, { align: "center", size: 20, weight: 900, colour: C.gold });
   label(ctx, "pts", hx + 64, 58, { size: 13, weight: 800, colour: C.straw });
   const plates = s.role === "chef" ? s.score.plates : s.score.served;
@@ -1049,7 +1074,8 @@ function drawStrip(ctx: CanvasRenderingContext2D, s: HandsOnSession, state: Game
     const col = st === "ready" ? C.basil : st === "mine" ? C.amber : st === "ai" ? C.steelDark : C.inkFaint;
     if (st === "open") { ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(tx0 + 4, 28.5, 4, 0, Math.PI * 2); ctx.stroke(); }
     else dot(ctx, tx0 + 4, 28.5, 4.4, col);
-    label(ctx, profile(s, t.dishId).short, tx0 + 13, 33, { size: 13, weight: 800, colour: st === "ready" ? C.basilDeep : C.ink, maxW: Math.max(20, slipW / 2 - tx0 - 17 - pillW) });
+    const md = s.opts.level !== undefined ? modFor(s, t, profile(s, t.dishId).method === "pour") : undefined;
+    label(ctx, `${md ? "! " : ""}${profile(s, t.dishId).short}`, tx0 + 13, 33, { size: 13, weight: 800, colour: md ? C.tomatoDeep : st === "ready" ? C.basilDeep : C.ink, maxW: Math.max(20, slipW / 2 - tx0 - 17 - pillW) });
     ctx.fillStyle = "rgba(43,38,34,0.1)"; ctx.fillRect(-slipW / 2 + 1, h - 5, slipW - 2, 4);
     ctx.fillStyle = head; ctx.fillRect(-slipW / 2 + 1, h - 5, (slipW - 2) * slipTimeLeft(age), 4);
     ctx.restore();
@@ -1066,7 +1092,7 @@ function drawStrip(ctx: CanvasRenderingContext2D, s: HandsOnSession, state: Game
   const hx = m.w - g.hudW - 6;
   ctx.fillStyle = C.ink; roundRect(ctx, hx, 5, g.hudW, h, 10); ctx.fill();
   label(ctx, `${s.score.points}`, hx + 32, 25, { align: "center", size: 18, weight: 900, colour: C.gold });
-  label(ctx, "pts", hx + 32, 41, { align: "center", size: 13, weight: 800, colour: C.straw });
+  label(ctx, s.rhythm && s.rhythm.streak >= 2 ? `×${s.rhythm.streak}` : "pts", hx + 32, 41, { align: "center", size: 13, weight: 800, colour: s.rhythm && s.rhythm.streak >= 2 ? C.gold : C.straw });
   const plates = s.role === "chef" ? s.score.plates : s.score.served;
   label(ctx, `${plates}`, hx + 86, 25, { align: "center", size: 18, weight: 900, colour: C.paper });
   label(ctx, s.role === "chef" ? "plates" : "served", hx + 86, 41, { align: "center", size: 13, weight: 800, colour: C.straw });

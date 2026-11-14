@@ -25,10 +25,18 @@ export function botInput(session: HandsOnSession, state: GameState, skill = 1, p
     const p = a.t / a.dur;
     switch (a.verb) {
       case "cook": return { ...NONE, interact: p < ((a.band![0] + a.band![1]) / 2) + err };
-      case "pour": return { ...NONE, interact: p < (a.line ?? 0.78) + err * 0.5 };
+      case "pour":
+        // Round 15 (F): a layered pour — first line, let go, press again, top up to the second.
+        if (a.line2 !== undefined && a.stage === 1) return { ...NONE, interact: true };
+        return { ...NONE, interact: p < (a.line2 !== undefined && a.stage === 2 ? a.line2 : a.line ?? 0.78) + err * 0.5 };
       case "chop": {
-        const i = a.marked!.findIndex((m) => m === 0);
+        // Round 15 (F): never presses for the red "leave it out" mark (a.skip; absent before levels).
+        const i = a.marked!.findIndex((m, k) => m === 0 && k !== a.skip);
         return { ...NONE, interact: i >= 0 && p >= a.marks![i]! + err * 0.4 && frame % 2 === 0 };
+      }
+      case "plate": {
+        if (!a.marks) return NONE;
+        return { ...NONE, interact: a.marked?.[0] === 0 && p >= a.marks[0]! + err * 0.4 && frame % 2 === 0 };
       }
       case "clear": return { ...NONE, interact: frame % 8 < 4 };
       default: return NONE;

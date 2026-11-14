@@ -76,8 +76,8 @@ export function chopHit(cursor: number, mark: number, window: number = TUNING.ch
 }
 
 /** Pour quality: 1 on the line, −4 per unit of fill away from it, floor 0.3. Overflow (≥ 1) is handled as a spill. */
-export function pourQuality(level: number, line: number): number {
-  return Math.max(0.3, 1 - Math.abs(level - line) * 4);
+export function pourQuality(level: number, line: number, slope = 4): number {
+  return Math.max(0.3, 1 - Math.abs(level - line) * slope);
 }
 
 /** Plate execution 0..1 from the prep and cook scores. */
@@ -90,13 +90,13 @@ export function plateExecution(method: CookMethod, prep: number, cook: number): 
  * Speed bonus for a chef: full marks for a plate up within 30 s of the ticket landing, nothing after 90 s.
  * (One sim tick ≈ 1.5 s in the 3-minute demo shift, so 30 s ≈ 20 ticks ≈ 1h40 of service — generous on purpose.)
  */
-export function chefSpeedBonus(ageSecs: number): number {
-  return clamp01(1 - (ageSecs - 30) / 60);
+export function chefSpeedBonus(ageSecs: number, full = 30): number {
+  return clamp01(1 - (ageSecs - full) / 60);
 }
 
 /** Speed bonus for a server: full marks within 8 s of the plate hitting the pass, nothing after 40 s. */
-export function serveSpeedBonus(waitSecs: number): number {
-  return clamp01(1 - (waitSecs - 8) / 32);
+export function serveSpeedBonus(waitSecs: number, full = 8): number {
+  return clamp01(1 - (waitSecs - full) / 32);
 }
 
 /** Points table for the shift score. */
@@ -110,7 +110,8 @@ export const POINTS = {
   drop: -25,
 } as const;
 
-export function cookBand(centre: number, method: "stove" | "oven" | "fryer"): [number, number] {
-  const h = TUNING.cookHalfBand[method];
+/** Round 15 (F): `mult` narrows the band at a skill level (1 = as before). */
+export function cookBand(centre: number, method: "stove" | "oven" | "fryer", mult = 1): [number, number] {
+  const h = mult === 1 ? TUNING.cookHalfBand[method] : TUNING.cookHalfBand[method] * mult;
   return [centre - h, centre + h];
 }

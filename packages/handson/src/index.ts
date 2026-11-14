@@ -29,6 +29,11 @@ export { PACING, railCapFor, rollingPpm, shiftTempo } from "./pacing";
 export type { ShiftTempo } from "./pacing";
 export { findPath, steerToward, standTiles } from "./nav";
 export { createFixture, advanceFixture, applyResults, FIXTURE_MENU } from "./fixture";
+// Round 15 (F): skill levels, streaks and the breakdown.
+export { LEVELS, LEVEL_NAMES, LEVEL_RULES, MECHANIC_LINE, MISS_TEXT, MILESTONES, breakdownOf, comboPoints, costLine, mechanicNow, modFor, modTag, rulesFor, tryNext } from "./levels";
+export type { Breakdown, LevelRules, Mechanic, MissCause, Mod, Rhythm, ShiftLevel } from "./levels";
+export { GARNISH_SECS, TOP_UP_WAIT } from "./session";
+export { LEVEL_STAR_SCALE } from "./score";
 export type { Fixture, FixtureOptions } from "./fixture";
 
 import type { HandsOnSession } from "./types";
