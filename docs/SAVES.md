@@ -223,3 +223,17 @@ CANCEL_ORDER rounds a partial refund down (order 2, cancel 1 no longer beats buy
   an init script that makes `window.localStorage` throw for "storage blocked".
 - **Type audit:** `node packages/game/scripts/type-audit.mjs` covers Your games, rename, delete, New game's slot choice and
   the save mark sheet.
+
+## Round 15 — E: the friends' board and the share registry
+
+Nothing in `GameState`, `PathMeta` or the save changes. New, all through `lib/storage.ts` prefs storage, each optional
+and read defensively (a missing or damaged value means "off" / "none"):
+
+- `full-plate:board:v1:on` — "1" when this device has joined the challenge board.
+- `full-plate:board:v1:pending` — at most 8 bests (one per day) waiting for their one more try after an offline post.
+- `full-plate:board:v1:ceil` — the exact score ceiling of each of the last 8 days this device built a challenge for.
+- `full-plate:nick:v1` — the nickname, already used by Visit a friend, now also the board's.
+
+The private share record (`data/users/<uid>/r12/g/social`, and its device copy) gains an optional `names` map (game
+key → restaurant name, kept only for games still shared) so a game deleted on a device without a copy can be matched to
+its share (COOP-NOTES "Round 15 — E"). Older records without it read as before.
