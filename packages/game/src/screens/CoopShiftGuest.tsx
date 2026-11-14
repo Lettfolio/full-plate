@@ -24,6 +24,13 @@ const GuestLive = lazyRetry(() => import("./CoopLive").then((m) => ({ default: m
 /** Round 14 (B): `hostId` (the host's platform id, from the path the code led to) and `uid` (mine) place the documents. */
 interface Props { db: SDb; uid: string; hostId: string; code: string; first: HostDoc; writer: DocWriter<GuestDoc>; onExit: () => void }
 
+/**
+ * Round 15 (E): the host's page writes its document at least every PULSE_MS while a friend is in (the heartbeat ping,
+ * CoopShiftDock); nothing from it for this long — two missed pings plus the db's 30 s fallback delivery — and the host
+ * seems to have gone (their game closed, or the page asleep).
+ */
+export const HOST_GONE_DAY_MS = 75_000;
+
 interface Draft { day: number; menu: Board["menu"]; on: Set<string> }
 const draftOf = (b: Board): Draft => ({ day: b.day, menu: b.menu.map((m) => ({ ...m })), on: new Set(b.staff.filter((s) => s.on).map((s) => s.id)) });
 
@@ -33,8 +40,10 @@ export function CoopShiftGuest({ db, uid, hostId, code, first, writer, onExit }:
   const [draft, setDraft] = useState<Draft | null>(first.board ? draftOf(first.board) : null);
   const [sentN, setSentN] = useState(0);
   const [, tick] = useState(0);
+  const heard = useRef(Date.now());
 
   useEffect(() => watchHost(db, hostId, code, known.dish, (h) => {
+    heard.current = Date.now(); // the host's document changed: their game is there
     setHost(h);
     // answer the host's pings at once (the round trip is measured on the host's side)
     if (h?.ping && h.ping.n !== writer.current.pong?.n) void writer.patch({ pong: { n: h.ping.n } });
@@ -54,8 +63,8 @@ export function CoopShiftGuest({ db, uid, hostId, code, first, writer, onExit }:
   const liveOpen = !!live && roomOk && (live.state === "on" || (live.state === "ready" && host?.board?.day === live.day));
   useEffect(() => { if (live && liveOpen && inLive !== live.nonce && !doneLive.current.has(live.nonce)) setInLive(live.nonce); }, [live, liveOpen, inLive]);
 
-  // the clock: expiry is checked once a minute
-  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 60_000); return () => clearInterval(t); }, []);
+  // the clock: expiry and "seems to have gone" are checked every 15 s (a re-render; nothing is written)
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 15_000); return () => clearInterval(t); }, []);
 
   const leave = async () => { await leaveAsGuest({ db, uid }, code, writer).catch(() => {}); onExit(); };
   const emote = (id: EmoteId) => void writer.patch({ emote: { id, n: Math.max(Date.now(), (writer.current.emote?.n ?? 0) + 1) } });
@@ -75,6 +84,7 @@ export function CoopShiftGuest({ db, uid, hostId, code, first, writer, onExit }:
   const who = host?.nick ?? "Your friend";
   const board = host?.board;
   const answer = host?.answer && sentN && host.answer.n === sentN ? host.answer : null;
+  const gone = !over && !inLive && Date.now() - heard.current > HOST_GONE_DAY_MS;
 
   return (
     <div className="page coopguest stack">
@@ -99,6 +109,15 @@ export function CoopShiftGuest({ db, uid, hostId, code, first, writer, onExit }:
             <EmoteHeard from={who} emote={host.emote} />
           </div>
           {lost && <p className="callout small">Lost touch with {who}. Leave and join again with the same code.</p>}
+          {gone && !lost && (
+            <div className="callout stack stack--sm" role="status" data-testid="coop-host-gone">
+              <p className="small"><b>{who}</b> seems to have gone: their game hasn't answered for over a minute. It may be closed, or the page asleep.</p>
+              <div className="row">
+                <button type="button" className="btn btn--tap" onClick={() => { heard.current = Date.now(); tick((x) => x + 1); }}>Keep waiting</button>
+                <button type="button" className="btn btn--ghost btn--tap" onClick={() => void leave()}>Leave</button>
+              </div>
+            </div>
+          )}
           {liveMsg && <p className="callout small" role="status">{liveMsg}</p>}
           {inLive && live && live.nonce === inLive && (
             <Suspense fallback={<p className="card small muted">Opening the live shift…</p>}>

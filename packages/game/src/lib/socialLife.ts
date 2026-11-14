@@ -6,7 +6,7 @@
  * at a code that now opens nothing.
  */
 import type { GameState } from "@full-plate/sim-core";
-import { forgetShare, gameKey, link } from "../state/share";
+import { forgetShare, gameKey, link, readMe } from "../state/share";
 import type { SaveStore } from "../state/saveStore";
 import { endHosting } from "./coop/session";
 import { getHostFlag, setHostFlag } from "./coop/hostFlag";
@@ -25,12 +25,41 @@ export async function forgetGameSocial(g: Pick<GameState, "seed" | "districtId" 
 }
 
 /**
- * Before a slot is deleted: read which game it holds (this device's copy only — `peek` writes nothing), then let the
- * delete go ahead while the shared documents are removed in the background. A slot with no copy on this device (an
- * account-only game deleted on a new device) can't be matched, so its share stays: UI-NOTES "Round 14 — B" has the gap.
+ * Before a slot is deleted: work out which game it holds, then let the delete go ahead while the shared documents are
+ * removed in the background. Round 15 (E): found by the ACCOUNT's own record, not only this device's slot —
+ *   1. this device's copy (`peek` writes nothing);
+ *   2. else the slot's account copy, read as a save file would be (no settling, nothing written);
+ *   3. else the restaurant's name: my private record names each shared game (`Me.names`), and a share whose name is
+ *      the deleted slot's, with no other game of that name left in Your games, is the one.
  */
-export async function forgetSlotSocial(store: Pick<SaveStore, "load">, slotId: string): Promise<void> {
-  let game: GameState | null = null;
-  try { game = (await store.load(slotId, { peek: true }))?.loaded.game ?? null; } catch { /* unreadable: nothing to match */ }
-  if (game) void forgetGameSocial(game);
+export async function forgetSlotSocial(store: Pick<SaveStore, "load"> & Partial<Pick<SaveStore, "exportFile" | "list">>, slotId: string): Promise<void> {
+  let game: Pick<GameState, "seed" | "districtId" | "restaurantName"> | null = null;
+  try { game = (await store.load(slotId, { peek: true }))?.loaded.game ?? null; } catch { /* unreadable: try the account's copy */ }
+  const view = store.list?.().find((s) => s.slotId === slotId);
+  // only a slot with no copy here needs its account copy read (it is slower: the delete waits for it)
+  if (!game && store.exportFile && (!view || view.where === "account")) {
+    try {
+      const f = await store.exportFile(slotId);
+      if (f) game = (await (await import("../state/saveFiles")).decodeSaveFile(f.text)).loaded.game;
+    } catch { /* no account copy either */ }
+  }
+  if (game) { void forgetGameSocial(game); return; }
+  const slots = store.list?.() ?? [];
+  const name = view?.restaurantName;
+  if (name) void forgetByName(name, slots.filter((s) => s.slotId !== slotId).map((s) => s.restaurantName));
+}
+
+/** Stop the share recorded under this restaurant name, unless another game still in Your games has that name. Never throws. */
+export async function forgetByName(name: string, others: readonly string[]): Promise<boolean> {
+  if (others.includes(name)) return false; // two games of one name: can't tell which share is whose, so leave it
+  try {
+    const l = await link();
+    if ("off" in l) return false;
+    const me = await readMe(l);
+    const keys = Object.entries(me.names ?? {}).filter(([k, n]) => n === name && k in me.shares).map(([k]) => k);
+    if (keys.length !== 1) return false;
+    const f = getHostFlag();
+    if (f && f.game === keys[0]) { setHostFlag(null); await endHosting(l, f.code).catch(() => {}); }
+    return await forgetShare(l, keys[0]!);
+  } catch { return false; }
 }

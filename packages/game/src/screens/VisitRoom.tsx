@@ -92,6 +92,8 @@ export function VisitRoom({ db, uid, code, snap, mine, nick, onExit }: Props) {
           <p className="small muted">Visiting · code {showCode(code)}</p>
           <h2 className="row">{logo && <img className="brandlogo" src={logo} width={40} height={40} alt="" aria-hidden />}{snap.name}</h2>
           <p className="small muted">{[districtName(snap.districtId), dateLabel(snap.day)].filter(Boolean).join(" · ")}{snap.date && ` · shared ${snap.date}`}</p>
+          {/* Round 15 (E): the milestone count, when the share carries one (D's book counts them) */}
+          {snap.milestones !== undefined && <p className="small" data-testid="visit-milestones"><b>{snap.milestones}</b> milestone{snap.milestones === 1 ? "" : "s"} reached</p>}
         </div>
         <button className="btn btn--ghost btn--tap" onClick={onExit}><Icon name="back" size={20} />Leave</button>
       </header>
