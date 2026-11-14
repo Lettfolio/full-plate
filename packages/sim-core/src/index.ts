@@ -190,3 +190,7 @@ export { INSOLVENCY_DAYS, MAX_PRICE, STOCK_OVERDRAFT_LIMIT } from "./constants";
 export { reviewText, roughNight, ROUGH_NIGHT_RATING } from "./systems/reputation";
 /** [round 11] The one pounds formatter (money.ts); the game's lib/format.ts re-exports it. */
 export { formatPence, formatPounds, MINUS, type MoneyFormatOptions } from "./money";
+
+// ── round 15 (B): manager's calls during service ──
+export { callOffers, topCall, callsOf, readyIn, familyOf, clockOf, CALL_KINDS, type CallOffer } from "./calls";
+export { CALLS } from "./constants";

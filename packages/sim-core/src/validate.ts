@@ -32,9 +32,21 @@ const staff = obj({
   tracks: opt(rec(num(0, 100), 10, oneOf("knife", "plating", "charm", "pass"))),
   trainingTrack: opt(oneOf("knife", "plating", "charm", "pass")),
   moodWhy: opt(obj({ text, delta: n })),
+  // round 15 (B): a manager's call on today's shift
+  shiftCall: opt(obj({ day, out: opt(tick), in: opt(tick), here: opt(bool), cost: money })),
 });
 
 const menuItem = obj({ dishId: id, price: num(0, MONEY), active: bool, sold7d: opt(n), margin7d: opt(money), recent: opt(arr(obj({ sold: n, margin: money }), 60)) });
+
+// round 15 (B): manager's calls
+const callKind = oneOf("comp", "push", "ease", "home", "callin");
+const callLine = obj({ tick, kind: callKind, text, outcome: text, cost: money });
+const calls = obj({
+  day,
+  ready: obj({ comp: opt(tick), kitchen: opt(tick), staff: opt(tick) }, false),
+  kitchen: opt(obj({ mode: oneOf("push", "ease"), from: tick, until: tick, plates0: n, quality0: n })),
+  log: arr(obj({ tick, kind: callKind, ref: opt(id), text, cost: money, outcome: opt(text) }), 100),
+});
 
 const dayResult = (partial: boolean) => {
   const f = <T,>(c: Check<T>) => (partial ? opt(c) : c);
@@ -46,6 +58,7 @@ const dayResult = (partial: boolean) => {
     decor: opt(anyJson),
     incidents: opt(arr(obj({ kind: id, resolution: text, outcome: text }), 500)),
     ownerCovered: opt(arr(role, 10)),
+    calls: opt(arr(callLine, 100)), // round 15 (B)
     day: f(day), covers: f(n), walkouts: f(n),
     revenue: f(money), tips: f(money), foodCost: f(money), labourCost: f(money), rent: f(money), loanPayment: f(money),
     overheads: opt(money), vat: opt(money), incidentCosts: opt(money),
@@ -66,6 +79,7 @@ const customer = obj({
   walkedOut: opt(bool), stageTick: opt(tick), platesReady: opt(n), qualitySum: opt(n), servedTick: opt(tick), eatUntil: opt(tick),
   leftTick: opt(tick), foodCost: opt(money), comped: opt(bool), rating: opt(n), satisfactionBonus: opt(n), vip: opt(bool),
   setMenu: opt(bool), courseOut: opt(bool), dueTick: opt(tick),
+  compDish: opt(id), // round 15 (B)
 });
 
 const ticket = obj({
@@ -153,6 +167,7 @@ const gameState = obj<GameState>({
   recruitmentFee: opt(money),
   adviceLog: opt(rec(obj({ day, count: n, subject: str(400) }), 50)),
   decor: opt(decor),
+  calls: opt(calls), // round 15 (B)
 }, false);
 
 /** Shared with sim-career (a relationship keeps a Staff snapshot; a week keeps its DayResults). */

@@ -97,7 +97,12 @@ export function plateWasteOf(foodCost: number, satisfaction: number): number {
  */
 export function platePrices(content: ContentPack, state: GameState, c: Customer): number[] {
   if (c.comped) return c.order.map(() => 0);
-  if (!c.setMenu) return c.order.map((id) => state.menu.find((m) => m.dishId === id)?.price ?? 0);
+  if (!c.setMenu) {
+    const prices = c.order.map((id) => state.menu.find((m) => m.dishId === id)?.price ?? 0);
+    // Round 15 (B): a comped dish (MANAGER_CALL comp) is free; its price already came off `spend`.
+    if (c.compDish !== undefined) { const i = c.order.indexOf(c.compDish); if (i >= 0) prices[i] = 0; }
+    return prices;
+  }
   const weights = c.order.map((id) => Math.max(1, findDish(content, id)?.suggestedPrice ?? 1));
   const total = weights.reduce((a, b) => a + b, 0) || 1;
   return weights.map((w) => (c.spend * w) / total); // sums to the party's bill

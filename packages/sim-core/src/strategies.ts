@@ -14,12 +14,15 @@ import { candidates } from "./staff";
 import { allAdvice, rotaAdvice } from "./advice";
 import { stockQty } from "./stock";
 import { findDecorItem, installed as installedDecor, wearOf as decorWear } from "./decor";
-import type { AdviceKind, Candidate, Command, ContentPack, Difficulty, GameState, StaffRole } from "./types";
+import type { AdviceKind, Candidate, CallKind, Command, ContentPack, Difficulty, GameState, StaffRole } from "./types";
+import { CALL_KINDS, callOffers, type CallOffer } from "./calls";
 
 // ── strategies ──
 export type StrategyName =
   | "balanced" | "cheap" | "premium" | "nohire" | "typical" | "learner"
-  | "learner-rota" | "learner-overstock" | "learner-dog" | "learner-idleChef" | "learner-underpriced" | "decorator";
+  | "learner-rota" | "learner-overstock" | "learner-dog" | "learner-idleChef" | "learner-underpriced" | "decorator"
+  // round 15 (B): the typical owner making manager's calls during service (sensible ones, one kind only, or spamming one)
+  | "caller" | `caller-${CallKind}` | `spam-${CallKind}`;
 
 export interface Strategy {
   name: StrategyName;
@@ -56,6 +59,22 @@ export interface Strategy {
    */
   decor?: readonly string[];
   decorCash?: number;
+  /**
+   * [round 15, B] Manager's calls made during service (calls.ts): which kinds, and how — "sensible" (only when the
+   * floor gives the reason, with a few habits of its own) or "spam" (whenever the call is available at all, the
+   * dominance check). Absent: never calls, so every older strategy plays exactly as before.
+   */
+  calls?: { kinds: readonly CallKind[]; style: "sensible" | "spam" };
+}
+
+/** Round 15 (B): caller-<kind> (sensible, that kind only) and spam-<kind> (that kind whenever available) for the sweep. */
+function callerVariants(): Record<`caller-${CallKind}` | `spam-${CallKind}`, Strategy> {
+  const out = {} as Record<`caller-${CallKind}` | `spam-${CallKind}`, Strategy>;
+  for (const k of ["comp", "push", "ease", "home", "callin"] as const) {
+    out[`caller-${k}`] = { ...TYPICAL, name: `caller-${k}`, calls: { kinds: [k], style: "sensible" } };
+    out[`spam-${k}`] = { ...TYPICAL, name: `spam-${k}`, calls: { kinds: [k], style: "spam" } };
+  }
+  return out;
 }
 
 const TYPICAL: Strategy = { name: "typical", priceMult: 1, menuSize: 8, coverCash: 150_000, secondHireCash: 800_000, tableCash: 1_200_000, stockDays: 2.0, hireBy: "value", typical: true };
@@ -80,6 +99,9 @@ export const STRATEGIES: Record<StrategyName, Strategy> = {
     ...TYPICAL, name: "decorator", decorCash: 1_000_000,
     decor: ["light_lanterns", "seat_cushions", "sign_chalk", "table_gingham", "music_radio", "walls_stripes", "window_cakes", "plant_baskets", "floor_rugs"],
   },
+  // Round 15 (B): the typical owner who makes manager's calls when the floor says so (comp, push/ease, home/call in).
+  caller: { ...TYPICAL, name: "caller", calls: { kinds: CALL_KINDS, style: "sensible" } },
+  ...callerVariants(),
   nohire: { name: "nohire", priceMult: 1, menuSize: 6, coverCash: Infinity, secondHireCash: Infinity, tableCash: 2_000_000, stockDays: 1.3, hireBy: "value", noHire: true },
 };
 
@@ -310,11 +332,46 @@ export function respondToIncidents(content: ContentPack, s: GameState, half = fa
   return cur;
 }
 
-/** One service, tick by tick, reacting to incidents as they start. */
-export function playService(content: ContentPack, s0: GameState, react: boolean, half = false): GameState {
+/**
+ * [round 15, B] The calls a strategy makes this tick (at most one: the floor gets a tick to answer). "sensible" waits
+ * for the floor's reason and keeps a few habits: comp only a table close to walking out, push only a long rail, call in
+ * only before the evening and with cash to spare, send home only late and quiet. "spam" takes any available offer.
+ */
+export function pickCall(content: ContentPack, s: GameState, policy: NonNullable<Strategy["calls"]>): CallOffer | undefined {
+  const offers = callOffers(content, s).filter((o) => !o.why && policy.kinds.includes(o.kind));
+  if (policy.style === "spam") return offers[0];
+  const ok = (o: CallOffer): boolean => {
+    if (!o.cause) return false;
+    switch (o.kind) {
+      // a table about to walk out (patience under 25), worth saving (a party of two or more)
+      case "comp": { const c = s.customers.find((x) => x.id === o.ref); return !!c && c.patience < 25 && c.partySize >= 2; }
+      // a real rush: four or more orders waiting for a cook and people still at the door
+      case "push": return o.urgency >= 4 * 10 && s.customers.some((c) => c.stage === "queue");
+      case "ease": return true;
+      // once a night, a rested person, a real queue, and the money for it
+      case "callin": return s.tick <= 72 && s.cash - o.cost > 300_000 && !(s.calls?.day === s.day && s.calls.log.some((r) => r.kind === "callin"))
+        && (s.staff.find((x) => x.id === o.ref)?.fatigue ?? 100) < 60 && s.customers.filter((c) => c.stage === "queue").length >= 4;
+      case "home": return s.tick >= 96;
+    }
+  };
+  let best: CallOffer | undefined;
+  for (const o of offers) if (ok(o) && (!best || o.urgency > best.urgency || (o.kind === "callin" && best.kind === "callin" && o.cost < best.cost))) best = o;
+  return best;
+}
+
+function makeCall(content: ContentPack, s: GameState, o: CallOffer): GameState {
+  const cmd: Command = o.kind === "comp" ? { type: "MANAGER_CALL", call: "comp", customerId: o.ref! }
+    : o.kind === "home" || o.kind === "callin" ? { type: "MANAGER_CALL", call: o.kind, staffId: o.ref! }
+    : { type: "MANAGER_CALL", call: o.kind };
+  return applyCommand(content, s, cmd).state;
+}
+
+/** One service, tick by tick, reacting to incidents as they start. [round 15, B] `calls`: the strategy's call policy. */
+export function playService(content: ContentPack, s0: GameState, react: boolean, half = false, calls?: Strategy["calls"]): GameState {
   let s = s0.phase === "planning" ? applyCommand(content, s0, { type: "START_SERVICE" }).state : s0;
   while (s.phase === "service") {
     if (react && (s.incidents ?? []).some((i) => !i.resolution)) s = respondToIncidents(content, s, half);
+    if (calls) { const o = pickCall(content, s, calls); if (o) s = makeCall(content, s, o); }
     s = tick(content, s).state;
   }
   return s;
@@ -338,7 +395,7 @@ export function runStrategyDay(content: ContentPack, state: GameState, strat: St
     s = rotas(s, strat, step);
     s = buyTables(content, s, strat, step);
   }
-  if (s.phase === "planning" || s.phase === "service") s = playService(content, s, true, !!strat.typical);
+  if (s.phase === "planning" || s.phase === "service") s = playService(content, s, true, !!strat.typical, strat.calls);
   if (s.phase === "evening" || s.phase === "event") s = restock(content, s, strat, step);
   if (s.phase === "evening") s = decorate(content, s, strat, step);
   if (s.phase === "evening") s = step(s, { type: "END_DAY" });
@@ -382,7 +439,7 @@ export function playOne(content: ContentPack, seed: number, days: number, strat:
     s = followTips(content, s, strat, step);
     s = rotas(s, strat, step);
     s = buyTables(content, s, strat, step);
-    s = playService(content, s, true, !!strat.typical);
+    s = playService(content, s, true, !!strat.typical, strat.calls);
     if (s.phase === "evening" || s.phase === "event") s = restock(content, s, strat, step);
     if (s.phase === "evening") s = decorate(content, s, strat, step);
     const h = s.history.at(-1);

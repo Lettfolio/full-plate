@@ -470,3 +470,48 @@ export const DECOR_TIRED_DRAG_CAP = 3;
 export const DECOR_STYLE_MIN = 3;
 /** The fitters never close more tables than leave this many open. */
 export const DECOR_MIN_OPEN_TABLES = 3;
+
+// ── round 15 (B): manager's calls during service (calls.ts) ──
+/**
+ * The knobs for MANAGER_CALL. A call never draws on the RNG; its effects flow through the normal systems (patience,
+ * the kitchen's speed mod, who is on the floor, the bill). Tuned so each call helps when its cause is on the floor and
+ * costs when it isn't (CONTENT-NOTES "Round 15 — B" has the sweep).
+ */
+export const CALLS = {
+  /** Comp: a table waiting on its food at least this long (ticks since it ordered) or this impatient. */
+  compWaitTicks: 7,
+  compPatienceBelow: 40,
+  /** What a comped dish buys: patience back and satisfaction points at the bill. */
+  compPatience: 40,
+  compSatisfaction: 8,
+  compCooldown: 8,
+  /** Push / ease: an hour at this kitchen speed, plates this much better or worse, chefs this much more or less tired. */
+  kitchenTicks: 12,
+  kitchenCooldown: 18,
+  pushMult: 1.5,
+  pushQuality: -2,
+  pushFatigue: 1,
+  easeMult: 0.6,
+  easeQuality: 1,
+  easeFatigue: -2,
+  /** The prompt's causes: orders waiting for a free cook (the kitchen is the hold-up), or a quiet rail and tired chefs. */
+  pushQueued: 3,
+  easeTickets: 1,
+  easeFatigueFrom: 40,
+  /** Staffing (home / call in) share a cooldown. */
+  staffCooldown: 12,
+  /** Send home: not in the first hour or the last one; paid at least this share of the shift. */
+  homeFirstTick: 12,
+  homeLastTick: 108,
+  homeMinPaidShare: 0.4,
+  /** Call in: on a day off; due this many ticks later; paid for the rest of the shift × premium; a mood dent. */
+  callinLastTick: 90,
+  callinDelay: 6,
+  callinPremium: 1.5,
+  callinMood: -3,
+  /** The prompt's cause for calling in: this many parties queueing, or this many orders waiting for a cook. */
+  callinQueue: 3,
+  callinQueued: 5,
+  /** At most this many calls of any kind in one service (the log stays small, and it isn't a click-fest). */
+  maxPerService: 12,
+} as const;

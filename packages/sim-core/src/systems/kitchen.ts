@@ -28,6 +28,7 @@ import { PASS_COVER_HIT_PER_LEVEL } from "../personality";
 import { clamp, dither, findDish, mapIfChanged, onShift, round2, tallyOf, traitMult } from "../util";
 import { effectiveSkill, effectiveSpeed, multMod, ownerStats, type SystemResult } from "./system";
 import { aiDueTick, humanTickets, startCourses, stationOf, ticketsToCover } from "./station";
+import { callQualityDelta } from "../calls";
 
 /** A cook working this tick: a staff member or the owner (id "owner"). */
 export interface Cook {
@@ -342,6 +343,9 @@ export function kitchenSystem(content: ContentPack, state: GameState, rng: Rng):
   const station = stationOf(state);
   const released = releaseStaleClaims(state);
   let tally = tallyOf(state);
+  // Round 15 (B): a pushed or eased kitchen (MANAGER_CALL) plates rougher or better; 0 when no call is running.
+  const dq = callQualityDelta(state);
+  const callQ = (q: number) => (dq ? round2(clamp(q + dq, 0, 100)) : q);
   const events: SimEvent[] = [];
   const delivered = new Map<string, { q: number; remakeOf: number | undefined; due?: number }[]>();
   let dishes: ServiceTally["dishes"] | undefined;
@@ -359,7 +363,7 @@ export function kitchenSystem(content: ContentPack, state: GameState, rng: Rng):
     for (const t of toCover) {
       const dish = findDish(content, t.dishId);
       if (!sous || !dish) continue;
-      const quality = round2(Math.max(0, plateQuality(rng, dish, sous, t.freshness ?? 0).quality - Math.max(0, HANDS_ON.coverQualityHit - (sous.passLevel ?? 0) * PASS_COVER_HIT_PER_LEVEL)));
+      const quality = callQ(round2(Math.max(0, plateQuality(rng, dish, sous, t.freshness ?? 0).quality - Math.max(0, HANDS_ON.coverQualityHit - (sous.passLevel ?? 0) * PASS_COVER_HIT_PER_LEVEL))));
       events.push({ type: "DISH_PLATED", ticketId: t.id, quality });
       dishes ??= { ...tally.dishes };
       tally = tallyPlate(tally, dishes, t, sous.id, quality);
@@ -393,7 +397,7 @@ export function kitchenSystem(content: ContentPack, state: GameState, rng: Rng):
       remaining.push({ ...t, ticksRemaining: t.ticksRemaining - steps });
       continue;
     }
-    const { quality } = plateQuality(rng, dish, cook, t.freshness ?? 0);
+    const quality = callQ(plateQuality(rng, dish, cook, t.freshness ?? 0).quality);
     events.push({ type: "DISH_PLATED", ticketId: t.id, quality });
     dishes ??= { ...tally.dishes };
     tally = tallyPlate(tally, dishes, t, cook.id, quality);

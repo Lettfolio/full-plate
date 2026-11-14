@@ -28,9 +28,11 @@ import { wasteSystem } from "./systems/waste";
 import type { ContentPack, Customer, GameState, SimEvent, StepResult, Table } from "./types";
 import { SERVICE_TICKS } from "./types";
 import { emptyTally, findDish, findIngredient, foldLog, logEvent, tallyOf } from "./util";
+import { callsSystem, resolveCalls } from "./calls";
 
 /** Per-tick order from ARCHITECTURE.md (LogSystem = foldLog at the end of each step). */
 export const SERVICE_SYSTEMS: readonly System[] = [
+  callsSystem, // round 15 (B): called-in staff arrive, call outcomes are written (a no-op until the first call)
   floorSystem, // round 2: breaks end, incident modifiers expire
   arrivalSystem,
   seatingSystem,
@@ -110,6 +112,7 @@ export function canonicalState(s: GameState): GameState {
     ownerCovering: s.ownerCovering, ownerFatigue: s.ownerFatigue, shortDelivery: s.shortDelivery, incidentsHandled: s.incidentsHandled,
     handsOn: s.handsOn, setMenu: s.setMenu, ownerProfile: s.ownerProfile, recruitmentFee: s.recruitmentFee, adviceLog: s.adviceLog,
     decor: s.decor, starterLoan: s.starterLoan,
+    calls: s.calls, // round 15 (B)
   };
   return out;
 }
@@ -131,6 +134,7 @@ export function openService(content: ContentPack, state: GameState): StepResult 
     tickets: [],
     incidents: [],
     todays: { reviews: [] },
+    calls: undefined, // round 15 (B)
   };
   const covering = coveringRoles(base);
   const withOwner: GameState = { ...base, ownerCovering: covering };
@@ -162,7 +166,9 @@ export function settleAtClose(content: ContentPack, state: GameState, rng: Rng):
     c.stage === "eating" || (c.stage === "ordered" && c.servedTick !== undefined) ? { ...c, stage: "paying" } : c,
   );
   const tally = tallyOf(state);
-  const paid = payParties(content, { ...state, customers: ready, service: { ...tally, actionsLeft: ALL_ACTIONS } }, rng, true);
+  const settled = payParties(content, { ...state, customers: ready, service: { ...tally, actionsLeft: ALL_ACTIONS } }, rng, true);
+  // Round 15 (B): tonight's calls get their last outcomes while the parties are still here (no-op without calls).
+  const paid = settled.state.calls ? { ...settled, state: resolveCalls(settled.state, true) } : settled;
   let walkoutCovers = 0;
   let walkoutParties = 0;
   for (const c of paid.state.customers) {
@@ -279,7 +285,7 @@ export function advanceDay(state: GameState, content?: ContentPack): StepResult 
   const footfallMods = state.footfallMods
     .map((m) => ({ ...m, daysRemaining: m.daysRemaining - 1 }))
     .filter((m) => m.daysRemaining > 0);
-  const { activeEvent: _a, service: _s, shortDelivery: _sd, ownerCovering: _oc, handsOn: _h, ...rest } = state;
+  const { activeEvent: _a, service: _s, shortDelivery: _sd, ownerCovering: _oc, handsOn: _h, calls: _calls, ...rest } = state;
   const shortOrder = short ? state.orders[short.index] : undefined;
   const next: GameState = {
     ...rest,
@@ -296,6 +302,8 @@ export function advanceDay(state: GameState, content?: ContentPack): StepResult 
     footfallMods,
     eightySixed: [],
     hiredCandidates: [],
+    // Round 15 (B): yesterday's shift calls (sent home, called in) are over.
+    ...(state.staff.some((s) => s.shiftCall) ? { staff: state.staff.map(({ shiftCall: _sc, ...s }) => s) } : {}),
     // Round 10: yesterday's decor purchases are fitted this morning (today is their fitting day).
     ...(state.decor ? { decor: fitPending(state.decor, day) } : {}),
   };

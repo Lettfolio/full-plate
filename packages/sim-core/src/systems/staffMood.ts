@@ -31,7 +31,7 @@ import {
 } from "../constants";
 import type { Rng } from "../rng";
 import type { ContentPack, GameState, SimEvent, Staff } from "../types";
-import { clamp, isWeekend, logEvent, round2, tallyOf, traitMult, weekdayOf, worksToday } from "../util";
+import { clamp, isWeekend, logEvent, round2, tallyOf, traitMult, weekdayOf, workedToday } from "../util";
 import { mainReason, personalityFactors, personalityMood, trackById, type MoodFactor } from "../personality";
 import { rosterGaps, type SystemResult } from "./system";
 
@@ -50,7 +50,7 @@ export interface DayContext {
 const isFoh = (s: Staff) => s.role === "server" || s.role === "bar";
 
 export function dayContext(state: GameState): DayContext {
-  const working = state.staff.filter((s) => worksToday(s, state.day) && s.trainingDay !== state.day);
+  const working = state.staff.filter((s) => workedToday(s, state.day) && s.trainingDay !== state.day); // R15-B: called-in staff worked
   const foh = working.filter(isFoh).length;
   const tally = tallyOf(state);
   return {
@@ -160,7 +160,7 @@ export function updateStaffMember(content: ContentPack, s: Staff, day: number, c
   }
   const { breakUntilTick: _b, ...rest } = s;
   s = rest;
-  const worked = worksToday(s, day) && !ctx.closed;
+  const worked = workedToday(s, day) && !ctx.closed; // R15-B
   const fatigue = nextFatigue(worked, s.fatigue, ctx.workingCount ? ctx.covers / ctx.workingCount : 0);
   const pf = personalityToday(content, s, day, ctx, worked, fatigue, false);
   const mood = round2(clamp(s.mood + moodChange(content, s, worked, ctx, fatigue) + personalityMood(pf), 0, 100));

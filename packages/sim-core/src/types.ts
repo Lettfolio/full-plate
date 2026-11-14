@@ -376,6 +376,11 @@ export interface Staff {
   trainingTrack?: TrackId;
   /** [round 10] Last evening's main mood reason ("had Sunday off") and that day's mood change. */
   moodWhy?: { text: string; delta: number };
+  /**
+   * [round 15, B] A manager's call changed this person's shift today (calls.ts): sent home at service tick `out`, or
+   * called in on a day off, due at tick `in` and on the floor once `here`. Only counts on `day`; cleared next morning.
+   */
+  shiftCall?: { day: number; out?: number; in?: number; here?: boolean; cost: Pence };
 }
 
 export type CustomerStage = "queue" | "seated" | "ordered" | "eating" | "paying" | "left";
@@ -432,6 +437,8 @@ export interface Customer {
    * party rates, so a slow child's plate never slows the dining room.
    */
   dueTick?: number;
+  /** [round 15, B] A manager's call comped one dish of this party's order (its price is off the bill). */
+  compDish?: DishId;
 }
 
 export interface Table {
@@ -516,6 +523,8 @@ export interface DayResult {
   incidents?: IncidentSummary[];
   /** [round 2] roles the owner covered today; drives the "hire someone" lesson in the evening copy. */
   ownerCovered?: StaffRole[];
+  /** [round 15, B] The manager's calls made tonight and what each did (absent when none). */
+  calls?: CallLine[];
   day: number;
   covers: number;
   walkouts: number;
@@ -668,7 +677,45 @@ export interface GameState {
   // ── round 10 ──
   /** [round 10] Decorating (decor.ts). Absent until the first purchase: the starter kit. */
   decor?: DecorState;
+  // ── round 15 (B) ──
+  /** [round 15, B] Tonight's manager's calls (calls.ts): cooldowns, a kitchen burst, the log. Absent until the first call. */
+  calls?: CallsState;
 }
+
+// ───────────────────────── round 15 (B): manager's calls ─────────────────────────
+/**
+ * A manager's call during service (MANAGER_CALL, calls.ts): comp a dish for a table that has waited too long, push the
+ * kitchen or ease it off for an hour, send someone home early or call someone in. Opt-in: a game that never calls
+ * never has `GameState.calls`, so it plays and saves exactly as before.
+ */
+export type CallKind = "comp" | "push" | "ease" | "home" | "callin";
+/** A call family shares one cooldown: comp; the kitchen (push/ease); staffing (home/callin). */
+export type CallFamily = "comp" | "kitchen" | "staff";
+
+export interface CallRecord {
+  tick: number;
+  kind: CallKind;
+  /** The table's customer or the staff member the call was about. */
+  ref?: string;
+  /** What was done, e.g. "Comped Table 3's Lasagne". */
+  text: string;
+  /** Pence: positive = it cost (a comped dish, call-in pay), negative = it saved (wages). */
+  cost: Pence;
+  /** What came of it, written once it played out (empty until then). */
+  outcome?: string;
+}
+
+export interface CallsState {
+  day: number;
+  /** Tick each family can be used again. */
+  ready: Partial<Record<CallFamily, number>>;
+  /** A push or ease in progress: plates and Σ quality at its start (for the outcome line). */
+  kitchen?: { mode: "push" | "ease"; from: number; until: number; plates0: number; quality0: number };
+  log: CallRecord[];
+}
+
+/** One evening line per call. */
+export interface CallLine { tick: number; kind: CallKind; text: string; outcome: string; cost: Pence }
 
 /** [round 3] A footfall multiplier entry (GameState.footfallMods). */
 export interface FootfallMod { mult: number; daysRemaining: number; source?: string }
@@ -862,7 +909,9 @@ export type Command =
   /** Freshen up a slot's worn or tired item (its refresh cost): like new again, no fitting day. */
   | { type: "REFRESH_DECOR"; slot: DecorSlot }
   /** [round 11] Once: the bank lends a staffless Normal/Hard owner a first wage (bank.ts STARTER_LOAN). */
-  | { type: "STARTER_LOAN" };
+  | { type: "STARTER_LOAN" }
+  /** [round 15, B] A manager's call during service (calls.ts); `customerId` for comp, `staffId` for home/callin. */
+  | { type: "MANAGER_CALL"; call: CallKind; customerId?: CustomerId; staffId?: StaffId };
 
 // ───────────────────────── events (sim → UI) ─────────────────────────
 export type SimEvent =
