@@ -32,6 +32,8 @@ import { DayRhythm } from "../components/DayRhythm";
 import { playSfx, setRush, type Sfx } from "../lib/sfx";
 import { CountUp } from "../lib/motion";
 import { prefsStorage } from "../lib/storage";
+// Round 15 (B): the manager's calls (panel, the one prompt, the floor's markers).
+import { CallPeek, CallPromptCard, CallsPanel, callKey, callMarks, callPrompt } from "./ServiceCalls";
 
 /** Round 13 (B): the upright phone's service panel is a bottom sheet in one of three heights (remembered per device). */
 export type SheetState = "peek" | "half" | "full";
@@ -216,10 +218,15 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
   const career = app.meta.career;
   const mine = career ? playerAvatar(career.look ?? 0, career.role) : undefined;
   const playerLook = mine ? { id: PLAYER_ID, skin: mine.skin, hair: mine.hair } : undefined;
-  const live = useRef({ game, speed, selected, hoverTable, runTicks, highlight, playerLook, phone });
+  // Round 15 (B): "Not now" on a call prompt holds for the rest of tonight (UI memory, by day).
+  const [notNow, setNotNow] = useState<{ day: number; keys: ReadonlySet<string> }>({ day: game.day, keys: new Set() });
+  const waved = notNow.day === game.day ? notNow.keys : new Set<string>();
+  const prompt = watch ? null : callPrompt(game, speed, liveIncidents.length > 0, waved);
+  const marks = watch ? undefined : callMarks(game);
+  const live = useRef({ game, speed, selected, hoverTable, runTicks, highlight, playerLook, phone, marks });
   const notifyRef = useRef(notify);
   notifyRef.current = notify;
-  live.current = { game, speed, selected, hoverTable, runTicks, highlight, playerLook, phone };
+  live.current = { game, speed, selected, hoverTable, runTicks, highlight, playerLook, phone, marks };
 
   // Incident alert: pause (1x/2x, if enabled) or a toast (4x). Fires once per INCIDENT_STARTED.
   const lastAlert = useRef(app.incidentAlert.seq);
@@ -287,7 +294,7 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
       if (due.n > 0) L.runTicks(due.n);
       const still = prefersReducedMotion() || !getSettings().animations;
       const juice = load.frame(now, !!view && L.speed > 0 && !still && !modal);
-      view?.render(L.game, { content, ...(L.playerLook ? { playerLook: L.playerLook } : {}), speed: L.speed, selected: L.selected, hoverTable: L.hoverTable, highlight: L.highlight, now, reducedMotion: still, juice, ...(names ? { guestNames: names(L.game) } : {}), ...(L.phone ? { density: "phone" as const } : {}) });
+      view?.render(L.game, { content, ...(L.playerLook ? { playerLook: L.playerLook } : {}), speed: L.speed, selected: L.selected, hoverTable: L.hoverTable, highlight: L.highlight, now, reducedMotion: still, juice, ...(names ? { guestNames: names(L.game) } : {}), ...(L.phone ? { density: "phone" as const } : {}), ...(L.marks ? { calls: L.marks } : {}) });
       if (perf && view) { perf.end(performance.now()); perf.draw(canvas.getContext("2d")!, 6, 6); (globalThis as { __fpFloorJuice?: string }).__fpFloorJuice = juice; }
       raf = requestAnimationFrame(frame);
     };
@@ -440,11 +447,18 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
     if (sheet === "peek") setSheet("half");
     window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-incident="${CSS.escape(id)}"] .incident__opt:not(:disabled)`)?.focus());
   };
+  // Round 15 (B): a call prompt opens the half sheet on its row (the cost is on the row's button).
+  const openCall = (key: string) => {
+    if (sheet === "peek") setSheet("half");
+    window.requestAnimationFrame(() => (document.querySelector<HTMLButtonElement>(`[data-call="${CSS.escape(key)}"] .callrow__go:not(:disabled)`) ?? document.querySelector<HTMLButtonElement>(".callsp .callrow__go:not(:disabled)"))?.focus());
+  };
   const urgent = firstLive ? (
     <button type="button" className="servsheet__alert" onClick={() => openIncident(firstLive.id)}>
       <Icon name="warning" size={20} /><span className="servsheet__alerttext">{firstLive.title}</span>
       <span className="servsheet__alertgo">{liveIncidents.length > 1 ? `+${liveIncidents.length - 1} · ` : ""}Decide</span>
     </button>
+  ) : prompt ? (
+    <CallPeek offer={prompt} onOpen={() => openCall(callKey(prompt))} />
   ) : covering.length > 0 ? (
     <span className="servsheet__line servsheet__line--amber" role="status"><Icon name="warning" size={18} /><span>You're watching · covering {coveringPhrase(covering)}, slowly</span></span>
   ) : (
@@ -502,6 +516,8 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
             ))}
           </div>
         )}
+        {/* R15-B: on a phone the calls panel comes first in the sheet (its prompt is in the peek) */}
+        {phone && !watch && <CallsPanel game={game} send={send} />}
 
         <div className="card" style={{ padding: 14 }}>
           <div className="clock">
@@ -525,6 +541,8 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
           )}
         </div>
 
+        {/* R15-B: the one call prompt on a tablet/desktop, under the clock card so it never moves the speeds */}
+        {!phone && prompt && <CallPromptCard offer={prompt} send={send} onNotNow={() => setNotNow({ day: game.day, keys: new Set([...waved, callKey(prompt)]) })} />}
         {covering.length > 0 && (
           <div className="banner banner--amber" role="status">
             <Icon name="warning" size={22} />
@@ -540,6 +558,8 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
           <LiveTile key={`walk-${walkouts}`} icon="walkOut" label="Walked out" value={walkouts} trend={trend.walk} good="down" bad={walkouts > 0} flashKey={walkouts} />
         </div>
         <div className="livesum__till">Takings so far <MoneyText pence={t.revenue ?? 0} whole countUp="change" /></div>
+        {/* R15-B: beside the floor on a tablet or desktop */}
+        {!phone && !watch && <CallsPanel game={game} send={send} />}
         {!watch && onJumpIn && (
           <div className="card jumpin">
             <div className="row">
@@ -552,6 +572,7 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
               <button className="btn btn--sm" onClick={() => onJumpIn("server")}>On the floor</button>
               <button className="btn btn--sm" onClick={() => onJumpIn("bar")}>Behind the bar</button>
             </div>
+            {/* R15-B */}<div className="xs muted jumpin__calls">Manager's calls wait while you're on a station; anything running (a pushed kitchen, someone on the way in) carries on.</div>
           </div>
         )}
         <GoalsCard goals={game.goals} justDone={app.goalsJustDone} collapsible quiet={goalsQuiet(game.day, game.goals)} />

@@ -151,6 +151,8 @@ export interface Floor {
   tables: { dirty: number; occ: number }[];
   customers: Customer[];
   tickets: KitchenTicket[];
+  /** R15-B: the host's manager's calls the guest should know about (display only): a pushed/eased kitchen, comped tables. */
+  calls?: { kitchen?: { mode: "push" | "ease"; until: number }; comped: string[] };
 }
 
 const fnv = (s: string): number => {
@@ -247,10 +249,14 @@ export function encodeFloor(game: GameState, base: Base, f: { seq: number; t: nu
       const chef = t.chefId === undefined ? -1 : t.chefId === "player" ? -2 : sIdx.get(t.chefId) ?? -3;
       return [[t.id, ci, dish(t.dishId), t.createdTick, t.ticksRemaining, chef, t.atPass ? 1 : 0, t.platedAtTick ?? -1, t.claimedAtTick ?? -1, Math.round(t.quality)]];
     });
+    // R15-B: the host's calls travel as state (the guest can't make any: checkResult has no verb for one)
+    const kc = game.calls?.day === game.day && game.calls.kitchen && game.tick < game.calls.kitchen.until ? game.calls.kitchen : undefined;
+    const cc = customers.flatMap((x, i) => (x.compDish !== undefined ? [i] : []));
     return {
       k: "st", q: f.seq, t: Math.round(f.t), b: base.b, tk: game.tick, a: f.ack, as: f.ackSid ?? "", rt: f.rtt, g: f.guestOn ? 1 : 0, ...(f.benched ? { bn: 1 } : {}),
       ho: game.handsOn ? STAFF_ROLES.indexOf(game.handsOn.role) : -1,
       tb, c, x: k,
+      ...(kc ? { cl: [kc.mode === "push" ? 0 : 1, kc.until] } : {}), ...(cc.length ? { cc } : {}),
     };
   };
   let out = build();
@@ -314,7 +320,11 @@ export function decodeFloor(raw: unknown, base: Base): Floor | null {
   });
   const ho = idx(o.ho, STAFF_ROLES.length);
   const rt = o.rt === null || o.rt === undefined ? null : int(o.rt, 0, 60_000);
-  return { seq: int(o.q, 0, 1e12), t: int(o.t, 0, 1e15), b: base.b, tick: int(o.tk, 0, 1e6), ack: int(o.a, 0, 1e12), ackSid: isSid(o.as) ? o.as : "", benched: o.bn === 1, rtt: rt, simRole: ho >= 0 ? STAFF_ROLES[ho]! : null, guestOn: o.g === 1, tables, customers, tickets };
+  // R15-B: the host's calls (display only), bounded like everything else
+  const kc = Array.isArray(o.cl) && (o.cl[0] === 0 || o.cl[0] === 1) ? { mode: o.cl[0] === 0 ? "push" as const : "ease" as const, until: int(o.cl[1], 0, 1e6) } : undefined;
+  const comped = (Array.isArray(o.cc) ? o.cc.slice(0, LIMIT.customers) : []).map((i) => customers[idx(i, customers.length)]?.id).filter((x): x is string => !!x);
+  const calls = kc || comped.length ? { calls: { ...(kc ? { kitchen: kc } : {}), comped } } : {};
+  return { seq: int(o.q, 0, 1e12), t: int(o.t, 0, 1e15), b: base.b, tick: int(o.tk, 0, 1e6), ack: int(o.a, 0, 1e12), ackSid: isSid(o.as) ? o.as : "", benched: o.bn === 1, rtt: rt, simRole: ho >= 0 ? STAFF_ROLES[ho]! : null, guestOn: o.g === 1, tables, customers, tickets, ...calls };
 }
 
 /** Guest: the throwaway GameState the hands-on view draws (a fresh `newGame` with the host's room laid over it). */

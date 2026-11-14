@@ -409,3 +409,13 @@ subtree, `data/users/{self}` always present, declaration checks). The Playwright
 attack as a Contributor and checks it is refused. `scripts/playtest-friends.mjs` adds an attacker context that tries
 them against the built game.
 
+
+## Round 15 — B: the host's manager's calls reach the guest as state
+
+The floor message (`encodeFloor`) carries two optional keys only while they mean something: `cl: [0 push | 1 ease,
+untilTick]` while the host's kitchen call runs, and `cc: [customer index…]` for tables with a comped dish. `decodeFloor`
+bounds both (a bad mode or index is dropped) into `Floor.calls`; an older guest ignores unknown keys, and a night with
+no calls sends exactly the old message. The guest's HUD line (`hostCallNote`, CoopLive) says "Alice pushed the
+kitchen: plates come faster but rougher for 40 more min." when nothing more urgent is up. No new trust: a guest still
+sends only results, and `checkResult` has no verb for a call (tested), so a guest can't make one. The host makes calls
+from the Service screen (Back to the office); on their station the calls wait.

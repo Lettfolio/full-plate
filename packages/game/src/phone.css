@@ -321,6 +321,11 @@
      (the tab bar, dialogs and the hands-on frame already add the insets) */
   html .status-wrap { padding-top: env(safe-area-inset-top, 0px); }
   html .servsheet__peek { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+
+  /* R15-B: the manager's calls in the sheet — a row's button drops under its words; the peek's prompt is amber */
+  html .callrow { flex-wrap: wrap; }
+  html .callrow__go { flex: 1 1 100%; max-width: none; min-height: 48px; }
+  html .callpeek { background: var(--amber-wash); border-color: var(--amber); }
 }
 
 /* A phone held sideways: very little height, plenty of width. */

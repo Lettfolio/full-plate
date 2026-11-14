@@ -21,7 +21,7 @@ import { Stars } from "../components/Stars";
 import { Bar } from "../components/Bar";
 import { dishName } from "../lib/content";
 import { pct, signed } from "../lib/format";
-import { dateLabel, WEEKDAY_NAMES, weekdayIndex } from "../lib/calendar";
+import { clockLabel, dateLabel, WEEKDAY_NAMES, weekdayIndex } from "../lib/calendar";
 import { moodFace } from "../lib/staff";
 import { Avatar } from "../components/Avatar";
 import type { EmpireCommand } from "@full-plate/sim-empire";
@@ -45,6 +45,9 @@ import { oneThingTomorrow } from "../lib/tomorrow";
 import { eveningAdvice } from "../sim";
 
 /** Round 12 (A): tonight beat every earlier night (at least two of them, and tonight made money). */
+/** R15-B: the manager's calls in the evening list. */
+const CALL_ICON: Record<string, string> = { comp: "🧾", push: "🔥", ease: "🌿", home: "🏠", callin: "📞" };
+
 export function bestNightSoFar(history: readonly DayResult[], r: DayResult): boolean {
   const before = history.filter((n) => n.day !== r.day);
   return r.profit > 0 && before.length >= 2 && before.every((n) => r.profit > n.profit);
@@ -311,6 +314,7 @@ export function Evening({ game, result, onNext, onGoTo, onAct, nextLabel, send, 
   const levelUps = game.log.filter((l) => l.day === r.day && l.text.startsWith("Level up!")).map((l) => l.text);
   const happened = incidentLines(r, game);
   const decorNight = decorLines(r, game); // round 10: new decor's first night, the fitters, tired items
+  const calls = r.calls ?? []; // R15-B: one line per manager's call and what it did
   const covered = r.ownerCovered ?? [];
   const staffed = covered.length ? lastStaffedDay(game.history, r.day) : undefined;
   const moreTables = r.walkouts > WALKOUTS_FOR_TABLE_TIP && game.tables.length < content.balance.maxTables;
@@ -417,8 +421,8 @@ export function Evening({ game, result, onNext, onGoTo, onAct, nextLabel, send, 
             <Worst game={game} r={r} />
           </div>
 
-          {happened.length + decorNight.length > 0 && (
-            <Panel title="What happened today" sub={`${happened.length + decorNight.length} thing${happened.length + decorNight.length === 1 ? "" : "s"}`}>
+          {happened.length + decorNight.length + calls.length > 0 && (
+            <Panel title="What happened today" sub={`${happened.length + decorNight.length + calls.length} thing${happened.length + decorNight.length + calls.length === 1 ? "" : "s"}`}>
               <ul className="happened">
                 {decorNight.map((d, i) => (
                   <li key={`decor${i}`} className={`happened__row ${d.bad ? "happened__row--bad" : ""}`}>
@@ -426,6 +430,16 @@ export function Evening({ game, result, onNext, onGoTo, onAct, nextLabel, send, 
                     <div>
                       <div><b>{d.title}</b></div>
                       <div className="small"><TermText text={d.text} /></div>
+                    </div>
+                  </li>
+                ))}
+                {/* R15-B: the manager's calls, in the order she made them */}
+                {calls.map((c, i) => (
+                  <li key={`call${i}`} className="happened__row" data-call-line={c.kind}>
+                    <span aria-hidden="true">{CALL_ICON[c.kind]}</span>
+                    <div>
+                      <div><b>{c.text}</b> <span className="xs muted">· {clockLabel(c.tick)}</span></div>
+                      {c.outcome && <div className="small"><TermText text={c.outcome} /></div>}
                     </div>
                   </li>
                 ))}

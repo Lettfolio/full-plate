@@ -223,3 +223,14 @@ CANCEL_ORDER rounds a partial refund down (order 2, cancel 1 no longer beats buy
   an init script that makes `window.localStorage` throw for "storage blocked".
 - **Type audit:** `node packages/game/scripts/type-audit.mjs` covers Your games, rename, delete, New game's slot choice and
   the save mark sheet.
+
+## Round 15 — B: manager's calls in a save
+
+Three optional sim fields, all absent until the first call of a service (a game that never calls saves exactly as
+before; `round15.calls.test.ts` pins the bytes against master): `GameState.calls` (today's cooldowns, a push/ease in
+progress, the night's call log), `Staff.shiftCall` (sent home at tick `out`, or called in, due at `in`, `here` once
+arrived, and the shift's pay) and `Customer.compDish`. `DayResult.calls` keeps one line per call in history.
+`validateGameState` checks every one (bounded ticks, money, the five call kinds; unknown keys in `ready` dropped).
+`advanceDay` clears `calls` and every `shiftCall`; a mid-service save with a push running and someone on the way in
+reloads and plays on byte-identically (tested through the envelope and `checkedDecode` too). No game-side state: "Not
+now" on a prompt is UI memory for the night.

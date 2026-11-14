@@ -1427,3 +1427,41 @@ All game-side; no balance knob, and the sim reads none of the text.
   surprise", "Good {dish}, but…"). A "Cola or lemonade" guest is given one of the two at display time (game side).
 - **`regulars.json`**: new `lapsed` pool (6 lines, `{name}` only; validator: ≥ 6, no other placeholder): the words
   for a VIP order that passed three weekdays unmet ("{name} went elsewhere that night…"). No photo; the story moves on.
+
+## Round 15 — B: the manager's calls, tuned (sim-core `CALLS`)
+
+Five calls (comp, push, ease, home, call in), all opt-in: no shipped strategy calls, so the seven balance rows are
+unchanged (and `round15.calls.test.ts` pins a never-calling game's bytes to master). The knobs are `CALLS` in
+`constants.ts`. Tuned on paired seeds (1–30, Normal, 365 days, the typical owner as the base), single process:
+
+| Strategy | Survival | Median final cash | Covers/day |
+| --- | --- | --- | --- |
+| typical (base) | 83.3 % | £32,157 | 88.3 |
+| **caller** (all five, sensibly; push on any backlog) | **86.7 %** | **£36,087** | 90.2 |
+| caller-push | 86.7 % | £18,862 | 87.9 |
+| caller-ease | 83.3 % | £53,306 | 89.8 |
+| caller-comp | 83.3 % | £33,424 | 89.2 |
+| caller-home | 80.0 % | £35,366 | 87.3 |
+| caller-callin | 76.7 % | £37,348 | 87.5 |
+| spam-push (every time it's free) | 83.3 % | £12,864 | 86.4 |
+| spam-ease | 80.0 % | £34,470 | 86.0 |
+| spam-comp | 70.0 % | £16,958 | 86.3 |
+| spam-callin | 23.3 % | −£11,423 | 84.2 |
+| spam-home | 0 % | −£32,979 | 12.1 |
+
+(Rows are at the final knobs except caller-home (an earlier step; its knobs didn't change) and spam-comp (comp's
+patience/satisfaction were 28/5 then, now 40/8, which only helps the comped table).) No call is strictly dominant: every spam row is at
+or below typical on survival and all but spam-ease below it on cash; each sensible row trades one for the other (push
+buys survival with cash, ease cash with nothing much, home and call-in cash with survival). The whole kit used sensibly
+helps at 30 seeds (+3.4 points, +£3.9k), but **at 200 seeds it is a wash on survival**: `caller` 87.0 % against
+typical's 90.0 % (an earlier habit set, pushing on any backlog: 89.0 %, median −£1.7k), with a median final cash of
+£47,305 against £38,088, covers 91.8 against 91.4 and prestige 95.4. Calls make a running restaurant richer; they don't
+rescue the runs that fail (those fail early, short of staff, where home/call-in rarely apply and the owner covers).
+That is short of the brief's "helps modestly" on survival — said plainly so a later round can tune it (the likeliest
+lever: comp's value to a walking-out table, or the push's quality cost).
+
+What tuning taught: plate quality moves prestige more than anything else here, so the push/ease quality knobs are
+small (−2 / +1); fatigue compounds across days (an early +8 a push sank the pusher to 70 %); call-ins with a −6 mood
+dent wrecked morale (30 %). Sensible habits in `pickCall`: comp only a party of two or more under 25 patience; push on
+4+ orders waiting for a cook; call in once a night, a rested person (< 60 fatigue), 4+ parties queueing, before 18:00,
+with £3,000 to spare; send home only after 20:00 on a quiet floor.

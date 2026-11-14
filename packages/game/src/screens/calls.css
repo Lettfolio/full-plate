@@ -1,0 +1,19 @@
+/* Round 15 (B): manager's calls during service (ServiceCalls.tsx). Phone rules live at the end of phone.css's blocks. */
+.callsp { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.calllist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.callrow { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+.callrow:first-child { border-top: 0; }
+.callrow__text { flex: 1 1 auto; min-width: 0; }
+.callrow__label { font-weight: 800; }
+.callrow__cause { color: var(--amber-deep, var(--ink)); font-weight: 700; }
+.callrow__go { flex: none; min-height: 44px; max-width: 46%; white-space: normal; text-align: center; }
+.callrow--wait .callrow__label { color: var(--ink-soft); }
+.callkitchen__head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.callkitchen__on { font-weight: 800; color: var(--amber-deep, var(--ink)); }
+.callstaff__toggle { min-height: 44px; align-self: flex-start; }
+.callprompt { padding: 10px 12px; border: 1.5px solid var(--amber, #e9a23b); display: flex; flex-direction: column; gap: 6px; }
+.callprompt__why { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: var(--fs-sm); }
+.callprompt__btns .btn { min-height: 44px; }
+.callpeek { background: var(--amber-wash, #fdf0d8); border-color: var(--amber, #e9a23b); }
+.callpeek__go { color: var(--ink); }
+.jumpin__calls { margin-top: 6px; }

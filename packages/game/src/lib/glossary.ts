@@ -23,6 +23,8 @@ export const GLOSSARY = {
   popularity: { term: "popularity", plain: "How liked you are", explain: "how many people want to eat here; it brings guests through the door." },
   margin: { term: "margin", plain: "Profit per plate", explain: "what you keep from each plate after paying for the food in it." },
   eightySix: { term: "86", plain: "Take off tonight", explain: "kitchen slang: to 86 a dish means to stop selling it for the rest of the day (usually because it ran out)." },
+  // Round 15 (B): manager's calls during service
+  pushKitchen: { term: "push", plain: "Hurry the kitchen", explain: "telling the kitchen to go flat out for a while: more plates go out, but they're rougher and the chefs tire." },
   comp: { term: "comp", plain: "Make their meal free", explain: "short for complimentary: the table eats for free to make up for a bad night. They leave happy; you get no money for it." },
   sommelier: { term: "sommelier", plain: "Wine expert", explain: "the person who looks after the wine list and helps guests pick a bottle." },
   callOutFee: { term: "call-out fee", plain: "Fee for coming out", explain: "what a repair engineer charges just for turning up, before any fixing." },
