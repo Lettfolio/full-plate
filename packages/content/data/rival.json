@@ -125,5 +125,14 @@
   "clippingItem": {
     "name": "Framed clipping",
     "caption": "Gazette, page six: \"{restaurant} beats {rivalPlace} three weeks running.\" Not for sale. Not even to {rivalFirst}."
-  }
+  },
+  "_specialPosts": "Round 15 (A): a post about her day's special when it sold out or sold well (any personality).",
+  "specialPosts": [
+    "Saw {restaurant} doing the {dish} as a special. Bold. We do ours every day and call it 'the menu'.",
+    "The place over the road has the {dish} on a chalkboard now. We have a chalkboard too. It says 'Welcome'.",
+    "Heard the {dish} sold well over the road last night. Good for them. Tonight we're doing something with a blowtorch.",
+    "{restaurant}'s special was the {dish}, apparently. Somebody's been reading cookbooks. Respect, quietly.",
+    "Specials boards are a fine tradition. So is copying. Not saying anything. Just admiring the {dish} from across {district}.",
+    "Everyone's talking about the {dish} at {restaurant}. Everyone here, anyway. In the kitchen. Loudly."
+  ]
 }

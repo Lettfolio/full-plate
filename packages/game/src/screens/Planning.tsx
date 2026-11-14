@@ -7,7 +7,7 @@ import { GoalsCard } from "../components/GoalsCard";
 import { HelpPopover } from "../components/HelpPopover";
 import { GOAL_TAB, goalsQuiet } from "../lib/goals";
 import { Tabs, type TabDef } from "../components/Tabs";
-import { asCommand, content, HOOKS, openingStockBudget, OWNER_FATIGUE_WARNING } from "../sim";
+import { asCommand, content, EMERGENCY, emergencyPlan, HOOKS, openingStockBudget, OWNER_FATIGUE_WARNING } from "../sim";
 import { FatigueNote } from "../components/FatigueNote";
 import { BankBanner, bankLastDays, hirePromptText, loanDue, StarterLoanTip } from "../components/Bank";
 import { MoneyText } from "../components/MoneyText";
@@ -164,6 +164,9 @@ export function Planning({ game, send, tab, onTab: pickTab, goalsJustDone = [], 
   // Round 3 review P1: say before service when the larder won't cover the forecast (louder in inspection season).
   const risk = useMemo(() => tonightRisk(content, game), [game, drinks]);
   const showRisk = !opening && !closedForRefit && game.phase === "planning" && risk.dishes.length > 0;
+  // R15-A: the emergency van — today's shortfall for the dishes at risk, within the van's room (not in a challenge).
+  const rush = useMemo(() => (showRisk && !meta?.challenge ? emergencyPlan(content, game, risk.dishes.map((d) => d.dishId)) : null), [game, risk, showRisk, meta?.challenge]);
+  const sendRush = () => rush?.lines.forEach(([ingredientId, qty]) => send({ type: "EMERGENCY_ORDER", ingredientId, qty }));
   const inspection = !!meta?.stars && !meta.stars.ending && inSeason(meta.stars, game.day);
   const hints: Hint[] = [];
   if (!active.length) hints.push({ text: "Step 1: add dishes to your menu", tone: "bad", tab: "menu" });
@@ -211,7 +214,7 @@ export function Planning({ game, send, tab, onTab: pickTab, goalsJustDone = [], 
           <h1>Get ready for {WEEKDAY_NAMES[today]}</h1>
         </div>
         <Tabs label="Planning" tabs={tabs} active={tab} onChange={pickTab} />
-        <div className="planning__help"><HelpPopover /></div>
+        {/* R15-A: the taller morning card pushed the help's panel part-way off the top; opening it goes to the top */}<div className="planning__help" onClickCapture={() => pageScroller.write(0)}><HelpPopover /></div>
       </div>
       {/* Round 12 (E): not on the wide Empire / Stars tabs, which need the height for their maps and tracks. */}
       {meta?.mode !== "career" && !wide && <ChunkBack to={null}><Suspense fallback={null}><GossipTicker game={game} meta={meta} /></Suspense></ChunkBack>}
@@ -235,6 +238,7 @@ export function Planning({ game, send, tab, onTab: pickTab, goalsJustDone = [], 
               stars={meta?.stars?.guides.michelin.stars ?? 0}
               canClose={!!meta?.stars && HOOKS.closeToday}
               onClose={closeTonight}
+              {...(rush?.qty ? { rush, onRush: sendRush } : {})}
               {...(tab !== "stock" ? { onStock: () => setTab("stock") } : {})}
             />
           )}
@@ -275,7 +279,7 @@ export function Planning({ game, send, tab, onTab: pickTab, goalsJustDone = [], 
           <ChunkBack to={tab === "menu" ? null : { label: "Back to the menu", go: () => setTab("menu") }}>
           {tab === "menu" && <MenuTab game={game} send={send} path={path} meta={meta} onInvent={onInvent} onCookbook={onCookbook} />}
           {tab === "staff" && <Suspense fallback={<div className="empty small muted">Opening the staff room…</div>}><StaffTab game={game} send={send} wantRole={wantRole ?? openHireGoalRole(game)} known={knownPeople(meta)} /></Suspense>}
-          {tab === "stock" && <Suspense fallback={<div className="empty small muted">Opening the store room…</div>}><StockTab game={game} send={send} needs={needs} opening={opening} /></Suspense>}
+          {tab === "stock" && <Suspense fallback={<div className="empty small muted">Opening the store room…</div>}><StockTab game={game} send={send} needs={needs} opening={opening} rush={!meta?.challenge} /></Suspense>}
           <Suspense fallback={<div className="empty small muted">Loading…</div>}>
             {tab === "restaurant" && <RestaurantTab game={game} send={send} meta={meta} onBrand={onBrand} />}
             {tab === "decorate" && <DecorateTab game={game} send={send} />}
@@ -314,9 +318,16 @@ export function Planning({ game, send, tab, onTab: pickTab, goalsJustDone = [], 
             <span id="food-q">
               <b>Nothing on your menu can be cooked today.</b> Every dish is out of stock, so nobody will eat, and wages and rent are paid anyway.
               {" "}Stock you order now arrives tomorrow morning{HOOKS.closeToday ? "; closing today pays the rent and half the wages of anyone on the rota" : ""}.
+              {rush?.qty ? <> Or rush {rush.qty} portions in for today (the van takes {EMERGENCY.maxPortions} a day): dearer than ordering ahead.</> : null}
             </span>
+            {/* R15-A: the third choice — an emergency order for today, then open. */}
+            {rush?.qty ? (
+              <button className="btn btn--green" autoFocus data-testid="rush-open" onClick={() => { setConfirm(null); sendRush(); send({ type: "START_SERVICE" }); }}>
+                Rush a delivery in and open · <MoneyText pence={rush.cost} whole />
+              </button>
+            ) : null}
             {HOOKS.closeToday && (
-              <button className="btn btn--green" autoFocus onClick={() => {
+              <button className={rush?.qty ? "btn" : "btn btn--green"} autoFocus={!rush?.qty} onClick={() => {
                 setConfirm(null);
                 risk.lines.forEach(([ingredientId, qty]) => send({ type: "ORDER_STOCK", ingredientId, qty }));
                 send(asCommand({ type: "CLOSE_TODAY" }));
@@ -324,7 +335,7 @@ export function Planning({ game, send, tab, onTab: pickTab, goalsJustDone = [], 
                 {risk.lines.length ? <>Restock for tomorrow and close today · ≈<MoneyText pence={risk.cost} whole /></> : "Close today"}
               </button>
             )}
-            <button className="btn btn--ghost" autoFocus={!HOOKS.closeToday} onClick={() => { setConfirm(null); setTab("menu"); }}>Change the menu</button>
+            <button className="btn btn--ghost" autoFocus={!HOOKS.closeToday && !rush?.qty} onClick={() => { setConfirm(null); setTab("menu"); }}>Change the menu</button>
             <button className="btn btn--ghost" onClick={() => { setConfirm(null); send({ type: "START_SERVICE" }); }}>Open anyway</button>
           </div>
         ) : (

@@ -22,6 +22,9 @@ export const GLOSSARY = {
   prestige: { term: "prestige", plain: "Fancy reputation", explain: "how posh and special people think you are; it lets you charge more." },
   popularity: { term: "popularity", plain: "How liked you are", explain: "how many people want to eat here; it brings guests through the door." },
   margin: { term: "margin", plain: "Profit per plate", explain: "what you keep from each plate after paying for the food in it." },
+  // R15-A: the day's special and the emergency order
+  special: { term: "special", plain: "Dish of the day", explain: "one dish on the board for today: more guests pick it, it can cost a bit more and takes longer to cook. The same one every day gets boring." },
+  emergency: { term: "emergency order", plain: "Rush delivery today", explain: "stock that comes today, before you open: dearer, and the van only takes so much." },
   eightySix: { term: "86", plain: "Take off tonight", explain: "kitchen slang: to 86 a dish means to stop selling it for the rest of the day (usually because it ran out)." },
   comp: { term: "comp", plain: "Make their meal free", explain: "short for complimentary: the table eats for free to make up for a bad night. They leave happy; you get no money for it." },
   sommelier: { term: "sommelier", plain: "Wine expert", explain: "the person who looks after the wine list and helps guests pick a bottle." },

@@ -1,6 +1,7 @@
 import type { Command, GameState } from "@full-plate/sim-core";
 import { STARS_CONSTANTS } from "@full-plate/sim-stars";
 import { MoneyText } from "../../components/MoneyText";
+import { Term } from "../../components/Term";
 import type { TonightRisk } from "./stockNeeds";
 
 interface Props {
@@ -16,6 +17,9 @@ interface Props {
   /** Round 4 review: the alert says closing is safe, so it offers the button right there. */
   onClose?: () => void;
   onStock?: () => void;
+  /** R15-A: an emergency order for today (sim-core emergencyPlan) and the tap that sends it. */
+  rush?: { qty: number; cost: number };
+  onRush?: () => void;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -25,7 +29,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * morning when the larder on hand won't cover sim-core's forecast for a menu dish. Orders arrive tomorrow, so the
  * one-tap order protects tomorrow; tonight the honest choices are a shorter menu or (Stars) closing.
  */
-export function StockWarning({ game, risk, send, inspection = false, stars = 0, canClose = false, onClose, onStock }: Props) {
+export function StockWarning({ game, risk, send, inspection = false, stars = 0, canClose = false, onClose, onStock, rush, onRush }: Props) {
   if (!risk.dishes.length) return null;
   const shown = risk.dishes.slice(0, 4);
   const more = risk.dishes.length - shown.length;
@@ -50,7 +54,7 @@ export function StockWarning({ game, risk, send, inspection = false, stars = 0, 
         {more > 0 && <> and {more} more</>}.
       </div>
       <div className="xs">
-        Deliveries arrive tomorrow morning, so tonight cooks from what's on the shelf.
+        Deliveries arrive tomorrow morning, so tonight cooks from what's on the shelf{rush && onRush ? <>, unless you pay extra for an <Term id="emergency" inline>emergency order</Term></> : null}.
         {inspection && offNight && <> {plural(STARS_CONSTANTS.SHORT_MENU_MIN_86, "dish", "dishes")} or more off counts as an off night for the guide.{canClose ? " Closing tonight doesn't count against you." : ""}</>}
       </div>
       <div className="row row--wrap" style={{ marginTop: 6 }}>
@@ -66,6 +70,11 @@ export function StockWarning({ game, risk, send, inspection = false, stars = 0, 
             Restock for tomorrow · ≈<MoneyText pence={risk.cost} whole />
           </button>
         ) : null}
+        {rush && onRush && (
+          <button className="btn btn--sm" disabled={game.phase !== "planning"} data-testid="rush-btn" onClick={onRush}>
+            Rush some in for today · <MoneyText pence={rush.cost} whole />
+          </button>
+        )}
         {inspection && offNight && canClose && onClose && (
           <button className="btn btn--sm" disabled={game.phase !== "planning"} title="No service tonight, no inspector, and it doesn't count against your steadiness." onClick={onClose}>
             Close tonight instead

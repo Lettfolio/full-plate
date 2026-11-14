@@ -52,7 +52,9 @@ export function todayRows(content: ContentPack, game: GameState, memo?: VoicesMe
     const last = isLast ? " It's their last try: miss it and they go elsewhere." : "";
     const later = isLast ? last : ` Order tonight for next ${weekdayName(game.day)}.`;
     const title = `${first}'s order is today: the ${dish}`;
-    if (item?.active && plate) rows.push({ kind: "vip", who: s.def.id, title, text: `It's on and in stock. Sell it on a night of 3.5★ or better and the story moves on.${last}` });
+    // Round 15 (A): when it's also today's special, say so (the board brings more of its course's orders to it).
+    const board = game.special?.day === game.day && game.special.dishId === o.dishId ? " It's today's special too." : "";
+    if (item?.active && plate) rows.push({ kind: "vip", who: s.def.id, title, text: `It's on and in stock.${board} Sell it on a night of 3.5★ or better and the story moves on.${last}` });
     else if (item?.active) rows.push({ kind: "vip", who: s.def.id, title, text: `It's on the menu but out of stock today.${later}`, act: { label: "See the larder", tab: "stock" } });
     else if (item) rows.push({ kind: "vip", who: s.def.id, title, text: `It's switched off on your menu.${last}`, act: { label: `Put the ${dish} back on`, commands: [{ type: "SET_MENU_ITEM", dishId: o.dishId, active: true }] } });
     else {

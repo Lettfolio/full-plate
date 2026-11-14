@@ -73,7 +73,10 @@ function facts(c: Ctx, day: number): { hard: [GossipReaction, Record<string, str
   if (y.covers === 0 && (ranOut || game.menu.length === 0)) hard.push(["emptyLarder", {}]);
   else if (ranOut) {
     const dish = [...new Set(game.menu.map((m) => m.dishId))].map(dishLabel).find((n) => n && ranOut.text.includes(n));
-    if (dish) hard.push(["ranOut", { dish }]);
+    // Round 15 (A): the day's special selling out is its own story (a good one), not a shopping-list problem.
+    const sp = y.special && !y.special.off && y.special.soldOut ? dishLabel(y.special.dishId) : undefined;
+    if (sp && y.special!.sold >= 6) hard.push(["specialSoldOut", { dish: sp }]);
+    else if (dish) hard.push(["ranOut", { dish }]);
   }
   if (log.some((l) => l.kind === "money" && /\b(lent you|loan)\b/i.test(l.text))) hard.push(["loan", {}]);
   if (y.decor?.fitted.length) hard.push(["decor", {}]);
@@ -88,6 +91,10 @@ function facts(c: Ctx, day: number): { hard: [GossipReaction, Record<string, str
   if (y.profit >= 15_000 && (meanProfit === undefined || y.profit >= meanProfit * 1.5)) soft.push(["bigProfit", {}]);
   if (y.profit < 0) soft.push(["loss", {}]);
   if (avg !== undefined && y.covers <= 15 && y.covers < avg * 0.6) soft.push(["quiet", { covers: y.covers }]);
+  // Round 15 (A): the day's special — on far too long, or a hit against its ordinary days.
+  const sp = y.special && !y.special.off ? y.special : undefined;
+  if (sp?.board === "stale") soft.push(["specialStale", { dish: dishLabel(sp.dishId) }]);
+  else if (sp && !sp.soldOut && sp.usual !== undefined && sp.sold >= Math.max(6, sp.usual * 1.5)) soft.push(["specialHit", { dish: dishLabel(sp.dishId) }]);
   if (y.bestDish && y.averageRating >= 3.5) soft.push(["bestDish", { dish: dishLabel(y.bestDish) }]);
   if (y.incidents?.some((i) => i.resolution !== "ignored")) soft.push(["incident", {}]);
   return { hard, soft };

@@ -138,6 +138,7 @@ export function MenuTab({ game, send, path, meta, onInvent, onCookbook }: Props)
                       <span className="dish__name">{d?.name ?? m.dishId}</span>
                       {m.active && q && <span className={`pill pill--${q}`}>{QUADRANT[q].label}</span>}
                       {!m.active && <span className="pill pill--off">Off today</span>}
+                      {/* R15-A */}{m.active && game.special?.day === game.day && game.special.dishId === m.dishId && <span className="pill pill--cosy" data-testid="special-pill">Today's special{game.special.markup ? ` +${game.special.markup}%` : ""}</span>}
                     </div>
                     {/* Round 11 (U5): the advice as words under the name; nothing until a week of sales. */}
                     {m.active && (q ? <div className="dish__hint" data-testid="dish-hint">{QUADRANT[q].short}</div>
