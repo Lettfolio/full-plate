@@ -101,6 +101,10 @@ export type AppAction =
   | { type: "cookbook"; op: CookbookOp }
   /** Round 13 (D): the regulars' / clipping memo, worked out from the history by the lazy voices chunk (lib/voicesMemo.ts). */
   | { type: "voicesMemo"; memo: NonNullable<PathMeta["voices"]> }
+  /** Round 15 (D): the book of firsts (lib/milestones.ts) and, at most once an evening, its one toast. */
+  | { type: "milestonesMemo"; memo: NonNullable<PathMeta["milestones"]>; toast?: string | undefined }
+  /** Round 15 (D): a friends milestone (share, co-op day), noted by lib/milestonesHook.ts noteFriendMoment. */
+  | { type: "milestoneNote"; id: "friends_share" | "friends_coop" }
   | { type: "ticks"; n: number }
   | { type: "toast"; text: string; tone?: ToastTone; link?: ToastLink }
   | { type: "dismissToast" }
@@ -353,6 +357,20 @@ function reduce(s: AppState, a: AppAction): AppState {
     case "voicesMemo": {
       const m = s.meta.voices;
       return m && m.day >= a.memo.day && m.seed === a.memo.seed ? s : { ...s, meta: { ...s.meta, voices: a.memo } };
+    }
+    case "milestonesMemo": {
+      // R15-D: the book only moves forward (an older fold, e.g. from a stale effect, changes nothing). The toast never
+      // interrupts service and never replaces a toast already up.
+      const m = s.meta.milestones;
+      if (!s.game || (m && m.day >= a.memo.day)) return s;
+      const next = { ...s, meta: { ...s.meta, milestones: a.memo } };
+      return a.toast && !s.toast && (s.game.phase === "evening" || s.game.phase === "event") ? withToast(next, a.toast, "good") : next;
+    }
+    case "milestoneNote": {
+      const m = s.meta.milestones;
+      if (!s.game || !m || m.got[a.id] || s.meta.mode !== "owner" || s.meta.challenge || (a.id !== "friends_share" && a.id !== "friends_coop")) return s;
+      const next = { ...s, meta: { ...s.meta, milestones: { ...m, got: { ...m.got, [a.id]: [s.game.day, ""] as [number, string] } } } };
+      return !s.toast && s.game.phase !== "service" ? withToast(next, `🎉 In the book: ${a.id === "friends_share" ? "Open house" : "Two in the kitchen"}`, "good") : next;
     }
     case "ticks": {
       if (!s.game || s.game.phase !== "service" || a.n <= 0) return s;

@@ -21,6 +21,7 @@ import { openWords, WordsSheet } from "./components/WordsSheet";
 import { RotateCard } from "./components/RotateCard";
 import { useBrandStyle } from "./lib/brandHook";
 import { useVoicesMemo } from "./lib/voicesMemoHook";
+import { useMilestonesMemo } from "./lib/milestonesHook"; // R15-D
 
 // Round 3 review: the path and career screens (and the hands-on canvas, which pulls in @full-plate/handson) load on
 // first use. The path *sims* stay in the main bundle: the reducer and the save envelope run them synchronously.
@@ -133,6 +134,7 @@ export function App() {
   useSlotAutosave(store, slotId, game, meta);
   useBrandStyle(shell.view === "game" ? game : null, meta); // R12-B
   useVoicesMemo(shell.view === "game" ? game : null, meta, (memo) => dispatch({ type: "voicesMemo", memo })); // R13-D
+  useMilestonesMemo(shell.view === "game" ? game : null, meta, (memo, toast) => dispatch({ type: "milestonesMemo", memo, toast }), (id) => dispatch({ type: "milestoneNote", id })); // R15-D
   const slotRef = useRef(slotId);
   slotRef.current = slotId;
   // R14 (C, U2): "A new version is ready — Reload" saves the game being played first.

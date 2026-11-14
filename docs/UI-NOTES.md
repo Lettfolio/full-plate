@@ -2744,3 +2744,79 @@ event deck and incidents are already shown as cards), a same-day emergency order
   tip slot moves which line sits under the dock at capture); 1024×768-normal and 1280×800-large went 1 lower. Baseline
   raised for the two, the rest left as they were.
 - Balance (200 seeds): typical 90.0 / cheap 68.0 / nohire 0; no sim file changed.
+
+## Round 15 — D: the book of firsts and records
+
+Reasons to play day 40. Game-side only: no file under sim-* or handson changed (`git diff 8eb6b8e -- packages/sim-* packages/handson` is empty).
+
+### On screen
+- **Restaurant tab entry** (`screens/Milestones.tsx MilestonesCard`, lazy): one strip across the tab under the rival and
+  regulars — "Book of firsts · 12 of 47 in the book. Closest: A hundred mouths (86 of 100 guests)." and **Open the book**.
+- **The book** (`screens/MilestonesBook.tsx`, lazy, a Dialog): the count; **Next up** (at most three she is a quarter of
+  the way to or more, closest first, with the real count and a bar); **Records** (best night, busiest night, best-rated
+  night with 15+ guests, most guests with nobody walking out, longest full-house run, longest profitable run, best
+  hands-on shift, quickest hands-on service, most-loved dish, a regular's whole story); **Years** (one button per
+  finished year); then every milestone by group (In the kitchen, Money, People, Reputation, Style, The long game,
+  Hands-on, Friends). An earned page shows its day and one line from that day ("Day 18 · Thu 18 Jan · 41 guests, £612
+  taken, £214 profit."); an unearned one says plainly what earns it and, where there is a number, how far she is; eight
+  are **sealed** ("A page still sealed" + a dry hint) until met; a path's pages only show on that path.
+- **47 milestones** (`lib/milestones.ts MILESTONES`). None rewards bad play (a test checks no title or text mentions
+  going bust, closing, losing or walking out). "Full house" = twice the seats in guests in one night (there is no
+  waiting-time record in the save, so "fastest service" is the hands-on speed score instead).
+- **Evening, one slot** (`MilestonesEvening`, under Stock for tomorrow): "New in the Book of firsts: Big night.
+  Unlocked: trophy (logo picture)." on a night something went in, else "closest is …"; **Open the book**. On the last
+  night of each year (day 365, 730, …) a **"That was year N."** card above it opens **Year N in review**: nights open,
+  guests, takings, profit/loss, average night, best and busiest night, the dish they came for, what went in the book that
+  year, regulars who joined and who's still on the team from that year's hiring. Also reachable from the book.
+- **Earned moment**: one toast ("🎉 In the book: Big night and 1 more", tone good → the existing "good" sound, which
+  follows Settings › Sound; the toast follows the Animations switch like every toast). Raised only by the evening's fold,
+  only in the evening/event phase, never over a toast already up, at most one an evening. A back-fill never toasts.
+- **Rewards** (`lib/milestoneRewards.ts`, cosmetic, nothing bought): Trophy picture (Big night), Heart picture (The
+  whole story), Crown picture (A fork in the road), the **Bistro** uniform (The whole crew: dark waistcoat, white shirt,
+  long apron in the uniform colour — it dresses the floor, the hands-on sprites and the portraits through the existing
+  `uniformPatch`), and a **gold edge** for postcards (Rave night: a "Gold edge" switch in the postcard sheet, on once
+  earned). The brand kit lists unlocked ones after the usual choices and says "N more designs come from the Book of
+  firsts". The three pictures and the uniform are in `REWARD_MOTIFS` / `REWARD_UNIFORMS`, not in `MOTIFS`/`UNIFORMS`,
+  so every default brand (picked by index) is unchanged (test over 400 names).
+
+### Data (store only what can't be re-derived)
+`PathMeta.milestones` (`MilestonesMemo`, paths.ts; SAVES.md "Round 15 — D"): the last folded day, the first history day
+read, earned ids → [day, one line], the book's own totals (guests, takings, open nights, her hands-on plates, plates per
+dish), the two running streaks, the records as `[day, value, extra?]`, and each finished year's numbers. App's
+`useMilestonesMemo` (`lib/milestonesHook.ts`, main) imports `lib/milestones` after a day ends (owner games only; not a
+challenge, not service) and dispatches `milestonesMemo`; the reducer refuses an older memo. A book key is in the
+autosave key, so a new page is saved at once (a reload on the same evening doesn't toast again — playtest).
+
+- **Old saves** back-fill from the history they still have; totals start from `game.stats` minus what that history
+  adds; pages earned before the history (or state the history can't date) show **"Before the book began"** and the book
+  says so. Year reviews are only built from days the history holds (a year lost past day 400 is not invented).
+- **Not farmable**: the sim is deterministic, so a reload replays to the same pages (test); the memo only moves
+  forward; a daily challenge never folds (and `milestoneNote` is refused in one). Rewards are cosmetic.
+- **Empire**: switching the focused site doesn't reset the book (a site has its own seed); the book counts the nights
+  of whichever site is in front of her.
+- **Friends**: nothing about sharing or a co-op day is in the save, so `noteFriendMoment("share" | "coop")`
+  (`lib/milestonesHook.ts`) earns "Open house" / "Two in the kitchen". **Not wired into E's screens** (ownership): the
+  reviewer adds one call after `share()` resolves in `VisitShareCard.tsx` and one when a co-op day ends.
+- **Shares**: nothing from the book goes into a share (no count on the visit card either — left for E; a reward picture
+  on a logo is just her logo).
+
+### For builder A (the Today card) — `nextMilestoneHint(state, meta)`
+`import("../lib/milestones").then((m) => m.nextMilestoneHint(game, meta))` → `{ id, title, text, have, need, group } |
+undefined`. One row: the milestone she's closest to when she is at least halfway (`text` = "86 of 100 guests: 14 to go.
+Serve 100 guests in all."). Undefined on day 1, in a career, in a challenge, or with nothing close. Pure; lives in the
+lazy milestones chunk (already in `DAY` prefetch). The reviewer wires it.
+
+### Numbers
+- Main chunk 165.08 → 166.72 kB (+1.64: the hook, two reducer cases, the autosave key, the reward lists in brandCode).
+  New lazy chunks: `milestones` 18.66 kB, `MilestonesBook` 10.88, `Milestones` 4.21, `milestones.css` 3.39; Evening
+  31.27 → 31.73, BrandTab +0.3, PostcardDialog +0.2. All three in `lib/prefetch.ts` DAY.
+- Tests: `round15d.milestones.test.tsx` (12): the list's rules, fold = fold from scratch over 60 days, a replay gives the
+  same book, back-fill of a trimmed history, a 420-day game's year 1, save round trip and a damaged book dropped with a
+  repair note, reducer forward-only/toast rules/friends note/challenge refusal/autosave key, honest next-up and hint,
+  rewards gating and default brands, the entry and the Evening line, sealed pages, every corpus save back-fills.
+
+### Left out
+- Decor items as rewards: decor is bought through the sim (a free item would be a sim change).
+- The visit card's optional count (E's file this round) and the friends wiring (above).
+- The year review is a card on the evening, not a dialog that opens by itself (it would stack on the fork, chapter and
+  event cards); it is on screen once per year end and always in the book.

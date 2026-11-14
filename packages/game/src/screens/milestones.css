@@ -1,0 +1,59 @@
+/* Round 15 (D): the book of firsts — the Restaurant tab entry, the Evening's line, the book and the year in review.
+   Theme tokens only (dark mode follows the tokens); loaded with the lazy Milestones / MilestonesBook chunks. */
+
+/* Restaurant tab entry: one strip across the tab */
+.floorplan > .mscard { grid-column: 1 / -1; }
+.mscard, .msyear { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.mscard__badge { display: inline-grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 50%;
+  background: var(--warning-wash); color: var(--warning); border: 2px solid var(--border-strong); }
+.mscard__text { flex: 1 1 220px; min-width: 0; }
+.mscard__text p { margin: 2px 0 0; }
+.mscard__title { margin: 0; }
+.mscard__btn { flex: none; }
+
+/* the Evening's one line */
+.msline { display: flex; align-items: center; gap: var(--space-2); padding: 8px 12px; border-radius: var(--radius-sm);
+  background: var(--surface-inset); border: 1px solid var(--border-subtle); flex-wrap: wrap; }
+.msline > p { margin: 0; flex: 1 1 200px; min-width: 0; }
+.msline--new { background: var(--warning-wash); border-color: var(--warning-fill); }
+.msyear { border-left: 6px solid var(--warning-fill); }
+.msyear p { margin: 2px 0 0; }
+
+/* the book */
+.msbook__body { display: grid; gap: var(--space-4); }
+.msbook__body section { display: grid; gap: var(--space-2); }
+.msbook__count { margin: 0; }
+.msbook__h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-heading, 1.1rem); flex-wrap: wrap; }
+.mslist, .msnext { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.msentry { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--space-2); padding: 8px 10px;
+  border-radius: var(--radius-sm); background: var(--surface-raised); border: 1px solid var(--border-subtle); }
+.msentry__mark { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px dashed var(--border-strong); color: var(--ink-soft); font-weight: 800; }
+.msentry.is-got .msentry__mark { border-style: solid; background: var(--success-wash); color: var(--success); border-color: var(--success); }
+.msentry.is-hidden { background: var(--surface-inset); }
+.msentry__body { min-width: 0; overflow-wrap: anywhere; }
+.msentry__title { font-weight: 800; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.msentry__gift { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 700; }
+.msnext__row { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--warning-wash); overflow-wrap: anywhere; }
+.msmeter { display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.msmeter__bar { flex: 1 1 120px; height: 10px; border-radius: var(--radius-pill); background: var(--surface-inset); border: 1px solid var(--border-subtle); overflow: hidden; }
+.msmeter__bar > i { display: block; height: 100%; background: var(--warning-fill); }
+.msrecords { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-2); }
+.msrecord { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-raised); border: 1px solid var(--border-subtle); min-width: 0; }
+.msrecord dt { font-size: var(--fs-xs); font-weight: 800; color: var(--ink-soft); }
+.msrecord dd { margin: 2px 0 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.msyears { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.msyears .btn { display: inline-flex; align-items: center; gap: 6px; }
+.msbook__buttons { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
+
+/* the year in review */
+.msstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--space-2); }
+.msstat { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-inset); }
+.msstat b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.msup { color: var(--money-up); }
+.msdown { color: var(--money-down); }
+
+@media (max-width: 520px) {
+  .mscard__btn, .msyear .btn { width: 100%; }
+  .msrecords { grid-template-columns: 1fr; }
+}

@@ -223,3 +223,11 @@ CANCEL_ORDER rounds a partial refund down (order 2, cancel 1 no longer beats buy
   an init script that makes `window.localStorage` throw for "storage blocked".
 - **Type audit:** `node packages/game/scripts/type-audit.mjs` covers Your games, rename, delete, New game's slot choice and
   the save mark sheet.
+
+## Round 15 — D: the book of firsts (`meta.milestones`)
+
+Optional `PathMeta.milestones` (`MilestonesMemo`, state/paths.ts), folded game-side after each day (lib/milestones.ts).
+Checked on its own in `saveCheck.ts` (`milestonesSchema`: ≤ 100 pages, a line ≤ 120 characters, ≤ 500 dishes, ≤ 20
+records, ≤ 2,000 years, every number bounded); a damaged book is **dropped, not the save**, with the repair note "The
+book of firsts was damaged, so it starts again from what the game remembers." Saves without one (every corpus save)
+back-fill on the first evening. The autosave key includes the book's day and page count. The sim state is untouched.
