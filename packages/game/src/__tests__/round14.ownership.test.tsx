@@ -63,13 +63,14 @@ describe("the rules (dbRules.ts) as the platform reads them", () => {
   });
   it("who may read and write each path (the table in COOP-NOTES)", () => {
     const can = (level: Level, uid: string, path: string) => { const r = required(DB_RULES, path, uid); const ok = (n: string) => n !== "self" && ["view", "interact", "admin", "owner"].indexOf(level) >= ["view", "interact", "admin", "owner"].indexOf(n); return `${ok(r.read) ? "r" : "-"}${ok(r.write) ? "w" : "-"}`; };
-    const paths = ["fps/u_a", "fps/u_a/sX/snap", "fpr/u_a", "fpc/u_a/cX/host", "data/users/u_a/save-s1", "fp-share/X/v/snap", "junk/x"];
+    const paths = ["fps/u_a", "fps/u_a/sX/snap", "fpr/u_a", "fpc/u_a/cX/host", "data/users/u_a/save-s1", "fp-share/X/v/snap", "junk/x", "fpb/u_a"];
     const table = Object.fromEntries((["view", "interact", "admin", "owner"] as Level[]).map((lv) => [lv, { own: paths.map((p) => can(lv, "u_a", p)), other: paths.map((p) => can(lv, "u_b", p)) }]));
     expect(table).toEqual({
-      view: { own: ["r-", "r-", "r-", "r-", "r-", "r-", "r-"], other: ["r-", "r-", "r-", "r-", "--", "r-", "r-"] },
-      interact: { own: ["rw", "rw", "rw", "rw", "rw", "r-", "r-"], other: ["r-", "r-", "r-", "r-", "--", "r-", "r-"] },
-      admin: { own: ["rw", "rw", "rw", "rw", "rw", "rw", "rw"], other: ["r-", "r-", "r-", "r-", "--", "rw", "rw"] },
-      owner: { own: ["rw", "rw", "rw", "rw", "rw", "rw", "rw"], other: ["rw", "rw", "rw", "rw", "--", "rw", "rw"] },
+      // Round 15 (E): the last column is the challenge board, fpb/<uid>, on the same terms as the other three prefixes
+      view: { own: ["r-", "r-", "r-", "r-", "r-", "r-", "r-", "r-"], other: ["r-", "r-", "r-", "r-", "--", "r-", "r-", "r-"] },
+      interact: { own: ["rw", "rw", "rw", "rw", "rw", "r-", "r-", "rw"], other: ["r-", "r-", "r-", "r-", "--", "r-", "r-", "r-"] },
+      admin: { own: ["rw", "rw", "rw", "rw", "rw", "rw", "rw", "rw"], other: ["r-", "r-", "r-", "r-", "--", "rw", "rw", "r-"] },
+      owner: { own: ["rw", "rw", "rw", "rw", "rw", "rw", "rw", "rw"], other: ["rw", "rw", "rw", "rw", "--", "rw", "rw", "rw"] },
     });
   });
   it("the Playwright mock enforces the same rules, with an `as` to act as anyone at any level", async () => {
