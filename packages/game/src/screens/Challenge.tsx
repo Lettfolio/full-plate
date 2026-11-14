@@ -15,6 +15,8 @@ import {
 } from "../lib/challenge";
 import "./challenge.css";
 import { defaultBrand, lettering, logoDataUrl } from "../lib/brand";
+import { noteCeiling } from "../lib/challengeBoard";
+import { ChallengeBoard } from "./ChallengeBoard";
 
 /** What each template asks, before the restaurant is built (the exact numbers come with it). */
 export const GOAL_HINT: Record<TemplateId, ReactNode> = {
@@ -66,6 +68,7 @@ export function Challenge({ onBack, onPlay, backLabel = "Back" }: Props) {
     setConfirm(false); setProblem(null); setBuilding(0);
     try {
       const b = await buildChallenge(today, (share) => setBuilding(share));
+      if (b.meta.challenge) noteCeiling(b.meta.challenge); // Round 15 (E): the board's exact ceiling for today
       clearRun();
       await saveRun(b.game, b.meta);
       onPlay(b.game, b.meta);
@@ -128,6 +131,7 @@ export function Challenge({ onBack, onPlay, backLabel = "Back" }: Props) {
             </p>
           )}
         </section>
+        <div className="challenge__side">
         <section className="card challenge__tops" aria-labelledby="ch-tops">
           <h2 id="ch-tops" className="challenge__h"><Icon name="trophy" size={22} />Your best days</h2>
           {tops.length ? (
@@ -145,6 +149,9 @@ export function Challenge({ onBack, onPlay, backLabel = "Back" }: Props) {
           )}
           <p className="xs muted">A new challenge every day at midnight (UTC). Yesterday's can't be replayed.</p>
         </section>
+        {/* Round 15 (E): the friends' board (nothing where there is no db) */}
+        <ChallengeBoard today={today} />
+        </div>
       </div>
       {confirm && (
         <ConfirmDialog
