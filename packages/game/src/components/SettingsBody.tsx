@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { setTryOff, useTryState } from "../lib/tryNext";
 import { startSpeed, useSettings, type TextSize, type UnderlineTerms } from "../lib/settings";
+import type { ThemePref } from "../lib/theme";
 import { playSfx } from "../lib/sfx";
 import { canBuzz } from "../lib/haptics";
 import { ConfirmDialog, Dialog } from "./Dialog";
@@ -69,6 +70,8 @@ export function SettingsBody({ onQuit, onNewGame, saveName, onSave, onSaveFile, 
       {!confirm && (
         <Dialog title="Settings" kicker="Your game" stamp={<Icon name="settings" size={28} />} onClose={() => { setSaving(null); onClose(); }} className="sheet">
           <Choice<TextSize> label="Text size" value={s.textSize} onChange={(v) => set({ textSize: v })} options={[{ id: "normal", label: "Normal" }, { id: "large", label: "Bigger", icon: "textSize" }]} />
+          {/* R15-C: Light / Dark / Match device (lib/theme.ts) */}
+          <Choice<ThemePref> label="Appearance" value={s.theme} onChange={(v) => set({ theme: v })} options={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }, { id: "auto", label: "Match device" }]} />
           <Choice<"on" | "off"> label="Sound" value={s.sound ? "on" : "off"} onChange={(v) => { set({ sound: v === "on" }); if (v === "on") playSfx("good"); }} options={[{ id: "on", label: "On", icon: "sound" }, { id: "off", label: "Off", icon: "soundOff" }]} />
           <Choice<1 | 2 | 4> label="Service starts at" value={startSpeed(s, difficulty)} onChange={(v) => set({ defaultSpeed: v, speedPicked: true })} options={[{ id: 1, label: "1×" }, { id: 2, label: "2×" }, { id: 4, label: "4×" }]} />
           <label className="sheet__row sheet__check">

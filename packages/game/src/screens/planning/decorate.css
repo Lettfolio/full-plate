@@ -40,7 +40,7 @@
 .decorate__price { font: 600 20px / 1.2 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .decorate__desc { margin: 0; color: var(--ink-soft); }
 .decorate__words { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.decorate__words .pill { background: var(--plum-wash); color: #5d3a6c; }
+.decorate__words .pill { background: var(--plum-wash); color: var(--plum-ink-2); }
 .decorate__hint, .decorate__cost, .decorate__note { margin: 0; }
 .decorate__buy { margin-top: auto; }
 .decorate__buy .btn { width: 100%; justify-content: center; }

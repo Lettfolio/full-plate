@@ -6,6 +6,7 @@
  * The shared character sprite and the hands-on kitchen use the same art colours (handson/src/palette.ts).
  */
 import { awningColours, readTokens, type VarSource } from "@full-plate/handson/palette";
+import { readArt } from "./artPalette";
 
 export const FLOOR_DEFAULTS = {
   // ── tokens ──
@@ -37,8 +38,20 @@ export const FLOOR_TOKENS: Partial<Record<keyof FloorPalette, string>> = {
   cheer: "--cheer",
 };
 
-export function readFloorPalette(source: VarSource): FloorPalette {
+/**
+ * Round 15 (C): `look: "light"` (the postcard's room, which keeps its own look in dark) ignores the theme: the defaults,
+ * with the brand's awning when there is a brand (the theme's own awning is tomato/paper, the defaults). Otherwise the
+ * theme's tokens and, in dark, its art colours (artPalette.ts).
+ */
+export function readFloorPalette(source: VarSource, look?: "light"): FloorPalette {
+  if (look === "light") {
+    const p = { ...FLOOR_DEFAULTS };
+    const branded = typeof document !== "undefined" && document.documentElement.hasAttribute("data-brand");
+    if (branded) [p.awningA, p.awningB] = awningColours(source, p.tomato, p.paper);
+    return p;
+  }
   const p = readTokens<FloorPalette>(source, { ...FLOOR_DEFAULTS }, FLOOR_TOKENS);
+  Object.assign(p, readArt(source, FLOOR_DEFAULTS, FLOOR_TOKENS));
   [p.awningA, p.awningB] = awningColours(source, p.tomato, p.paper);
   return p;
 }

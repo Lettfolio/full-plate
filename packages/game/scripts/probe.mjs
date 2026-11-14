@@ -29,7 +29,9 @@
  *   pnpm --filter @full-plate/game probe -- --update-baseline
  * Env: see harness.mjs; FP_PROBE_OUT (default scripts/.probe-out), FP_PROBE_VIEWPORTS ("1280x800,1024x768,768x1024,
  *      390x844m,844x390m"; an "m" suffix is a phone: isMobile + hasTouch at the iPhone's 3× scale, Round 12 — D),
- *      FP_PROBE_TEXT ("normal,large").
+ *      FP_PROBE_TEXT ("normal,large"), FP_PROBE_THEME ("light,dark": Round 15 — C. The dark pass runs every viewport and
+ *      text size again with the device in dark mode and Settings › Appearance on Match device, the default; its rows
+ *      are tagged "-dark" and its contrast baseline is 0).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,6 +40,7 @@ import { canvasProbe, canvasSmall, checkBaseline, contextFor, genSaves, HERE, lo
 const OUT = process.env.FP_PROBE_OUT ?? join(HERE, ".probe-out");
 const VIEWPORTS = parseViewports(process.env.FP_PROBE_VIEWPORTS ?? "1280x800,1024x768,768x1024,390x844m,844x390m");
 const TEXTS = (process.env.FP_PROBE_TEXT ?? "normal,large").split(",");
+const THEMES = (process.env.FP_PROBE_THEME ?? "light,dark").split(",").filter((t) => t === "light" || t === "dark");
 const MIN = 13;
 mkdirSync(OUT, { recursive: true });
 
@@ -233,10 +236,10 @@ const report = {};
 const totals = {};
 const browser = await chromium.launch();
 try {
-  for (const text of TEXTS) for (const vp of VIEWPORTS) {
+  for (const theme of THEMES) for (const text of TEXTS) for (const vp of VIEWPORTS) {
     const [vw, vh] = [vp.width, vp.height];
-    const tag = `${vw}x${vh}-${text}`;
-    const ctx = await browser.newContext(contextFor(vp, { deviceScaleFactor: 1, hasTouch: true }));
+    const tag = `${vw}x${vh}-${text}${theme === "dark" ? "-dark" : ""}`;
+    const ctx = await browser.newContext({ ...contextFor(vp, { deviceScaleFactor: 1, hasTouch: true }), colorScheme: theme });
     await ctx.addInitScript(canvasProbe);
     const page = await ctx.newPage();
     const errors = [];
@@ -249,6 +252,9 @@ try {
       await settle(page);
       await page.screenshot({ path: join(OUT, `${tag}-${name}.png`) });
       const m = await page.evaluate(metrics, MIN);
+      // Round 15 (C): a dark row that isn't dark would pass for nothing
+      const on = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+      if (on !== theme) errors.push(`${name}: data-theme is ${on}, wanted ${theme}`);
       const cv = await canvasSmall(page, MIN);
       m.canvasSmall = cv?.small ?? [];
       // Round 14 (E, U1): on an upright phone every screen and tab arrives at the top (the walk scrolls each screen to

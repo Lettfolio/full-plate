@@ -15,6 +15,9 @@
  *      1024 wide the context has touch, as an iPad does — R11-D; FP_AUDIT_VIEWPORT, one size, is D's spelling of it),
  *      FP_AUDIT_SHOTS (default scripts/.audit-shots), FP_AUDIT_MIN (13), FP_AUDIT_ONLY (comma list of screen names),
  *      and the harness's FP_URL / FP_PORT / FP_SKIP_GEN. Needs Playwright with Chromium.
+ *      Round 15 (C): FP_AUDIT_THEMES ("light"; `audit:large` runs "light,dark") — the dark pass walks
+ *      FP_AUDIT_DARK_VIEWPORTS ("1024x768,390x844m,844x390m": Bigger text + dark + a phone, both ways up) with the device
+ *      in dark mode and Appearance on Match device; its rows are tagged "-dark".
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,6 +29,8 @@ const ONLY = process.env.FP_AUDIT_ONLY?.split(",").map((s) => s.trim()).filter(B
 // Round 12 (D): "390x844m" (an "m" suffix) runs as a phone, as in the probe; the default list is unchanged.
 const VIEWPORTS = parseViewports(process.env.FP_AUDIT_VIEWPORTS ?? process.env.FP_AUDIT_VIEWPORT ?? "1280x800,1024x768,768x1024");
 const TEXT = process.env.FP_AUDIT_TEXT === "large" ? "large" : "normal";
+const THEMES = (process.env.FP_AUDIT_THEMES ?? "light").split(",").filter((t) => t === "light" || t === "dark");
+const DARK_VIEWPORTS = parseViewports(process.env.FP_AUDIT_DARK_VIEWPORTS ?? "1024x768,390x844m,844x390m");
 mkdirSync(SHOTS, { recursive: true });
 
 /** Runs in the page: every visible DOM/SVG text below min px. */
@@ -64,10 +69,10 @@ const totals = {};
 const errors = [];
 const browser = await chromium.launch();
 try {
-  for (const vp of VIEWPORTS) {
+  for (const theme of THEMES) for (const vp of theme === "dark" ? DARK_VIEWPORTS : VIEWPORTS) {
     const [vw, vh] = [vp.width, vp.height];
-    const tag = `${vw}x${vh}-${TEXT}`;
-    const ctx = await browser.newContext(contextFor(vp, { deviceScaleFactor: 2, hasTouch: vw < 1024 }));
+    const tag = `${vw}x${vh}-${TEXT}${theme === "dark" ? "-dark" : ""}`;
+    const ctx = await browser.newContext({ ...contextFor(vp, { deviceScaleFactor: 2, hasTouch: vw < 1024 }), colorScheme: theme });
     await ctx.addInitScript(canvasProbe);
     const page = await ctx.newPage();
     const errs = [];
@@ -79,6 +84,9 @@ try {
       await settle(page);
       const cv = await canvasSmall(page, MIN);
       const dom = await page.evaluate(domSmall, MIN);
+      // Round 15 (C): a dark row that isn't dark would pass for nothing
+      const on = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+      if (on !== theme) errs.push(`${name}: data-theme is ${on}, wanted ${theme}`);
       const seen = new Set();
       const bad = [...dom, ...(cv?.small ?? [])].filter((o) => { const k = `${o.px}|${o.el}|${o.text}`; if (seen.has(k)) return false; seen.add(k); return true; });
       // The app scrolls inside .screen; unroll it so the full-page shot shows everything (layout width is unchanged).

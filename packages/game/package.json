@@ -12,7 +12,7 @@
     "test": "vitest run",
     "probe": "node scripts/probe.mjs",
     "audit": "node scripts/type-audit.mjs",
-    "audit:large": "FP_AUDIT_TEXT=large node scripts/type-audit.mjs"
+    "audit:large": "FP_AUDIT_TEXT=large FP_AUDIT_THEMES=light,dark node scripts/type-audit.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.0",

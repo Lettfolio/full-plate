@@ -1,0 +1,165 @@
+/* ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   Round 15 — C: the dark theme (red-team U19). Settings › Appearance: Light / Dark / Match device (lib/theme.ts);
+   public/assets/theme-boot.js sets data-theme on <html> before the first paint. Everything here hangs off
+   :root[data-theme="dark"], so the light theme is untouched.
+
+   The idea: the same restaurant after closing — warm charcoal (not grey, not blue), cream ink, the accents a step
+   lighter so they read as text on the dark panels AND carry dark text when they are a fill (no single colour can do
+   both with white text: white on X ≥ 4.5 needs L ≤ 0.18, X on charcoal ≥ 4.5 needs L ≥ 0.22). So in dark:
+     - --tomato / --basil / --amber-deep / --plum … are light-ish; text on them is --on-fill (charcoal);
+     - washes are dark tints; text on them is the -ink / -deep tokens (light);
+     - the header band stays the darkest thing on the page.
+   Every pair is ≥ 4.5:1 (UI-NOTES "Round 15 — C" has the table; the probe's "-dark" rows measure the real pages).
+   ════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* ── palette (source values) ── */
+  --cream: #1b1714;
+  --cream-deep: #2e2823;
+  --paper: #24201c;
+  --ink: #f3eadb;
+  --ink-soft: #d4c8b6;
+  --ink-faint: #b8ab98;
+  --line: #3d352e;
+  --line-strong: #5a4e43;
+
+  --tomato: #ff8b72;
+  --tomato-deep: #ff9d87;
+  --tomato-wash: #3b2420;
+  --basil: #86c977;
+  --basil-deep: #97d488;
+  --basil-wash: #1e3121;
+  --amber: #f0b453;
+  --amber-wash: #382a16;
+  --plum: #c9a0da;
+  --plum-wash: #30243a;
+  --sky: #86bde2;
+  --sky-wash: #1b2d3a;
+  --sky-deep: #93c6e8;
+  --amber-deep: #f4c06a;
+
+  --star: #f2b33d;
+  --star-empty: #4a4031;
+  --star-edge: #c98b1a;
+
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 6px 18px -8px rgba(0, 0, 0, 0.6);
+  --shadow-lift: 0 2px 0 rgba(0, 0, 0, 0.35), 0 14px 30px -12px rgba(0, 0, 0, 0.7);
+  --elev-3: 0 2px 0 rgba(0, 0, 0, 0.3), 0 24px 48px -16px rgba(0, 0, 0, 0.8);
+
+  /* ── surfaces ── */
+  --surface-raised: #2c2621;
+  --surface-inset: #201c18;
+  --surface-ink: #110e0c;             /* the header band: darker than the page */
+  --on-ink: #fbf4e6;
+  --on-ink-soft: #d9cdb8;
+  --border-ink: var(--ink);
+
+  /* ── the R15 literal tokens (theme.css "Round 15 — C") ── */
+  --on-fill: #1b1714;
+  --sky-ink: #9ccbea; --sky-ink-2: #9ccbea; --sky-ink-3: #a8d2ee;
+  --amber-ink: #f2c46e; --amber-ink-2: #f2c46e; --amber-ink-3: #f5cd80;
+  --plum-ink: #d6b4e4; --plum-ink-2: #dcbde8;
+  --empire-wash: #382520; --stars-wash: #2d2335; --quiet-wash: #332d27; --warn-wash: #3d2420;
+  --floorplan: #2a241e;
+  --tomato-line: #6b3a30; --basil-line: #3c5e38; --plum-line: #5a4466;
+  --dock-glass: rgba(36, 32, 28, 0.96);
+  --page-grid: rgba(243, 234, 219, 0.035);
+  --cheer: #3a3018;
+
+  /* ── charts and focus ── */
+  --chart-grid: rgba(243, 234, 219, 0.14);
+  --focus-ring: var(--sky-deep);
+  --focus-ring-on-ink: #9fd0f0;
+}
+
+/* ── text on a fill that is light in dark: charcoal (--on-fill) instead of ink/white ── */
+:root[data-theme="dark"] .status__day,
+:root[data-theme="dark"] .bankchip,
+:root[data-theme="dark"] .handson__use,
+:root[data-theme="dark"] .avatar,
+:root[data-theme="dark"] .shiftcard__badge { color: var(--on-fill); }
+
+/* ── hovers and presses that were "a little whiter" ── */
+:root[data-theme="dark"] .tab:hover { background: rgba(243, 234, 219, 0.07); }
+:root[data-theme="dark"] .btn--ghost:active:not(:disabled) { box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35); }
+
+/* ── the toast: an inverted chip in dark (cream with charcoal text), its outlines dark ── */
+:root[data-theme="dark"] .toast .iconbtn,
+:root[data-theme="dark"] .toast .iconbtn--tap,
+:root[data-theme="dark"] .toast .toast__link { border-color: rgba(27, 23, 20, 0.4); }
+:root[data-theme="dark"] .toast .iconbtn--tap:hover,
+:root[data-theme="dark"] .toast .toast__link:hover { background: rgba(27, 23, 20, 0.1); }
+:root[data-theme="dark"] .toast__icon,
+:root[data-theme="dark"] .toast--good .toast__icon { background: rgba(27, 23, 20, 0.12); }
+
+/* ── maps (screens/paths/map.css): the same places by night ── */
+:root[data-theme="dark"] :is(.worldmap, .citymap, .starsmap, .legend) {
+  --map-sea: #1d3340;
+  --map-sea-top: #223b49;
+  --map-shallow: rgba(134, 189, 226, 0.12);
+  --map-shelf: rgba(134, 189, 226, 0.07);
+  --map-land: #34322a;
+  --map-coast: #8b9a77;
+  --map-forest: #2d3a27;
+  --map-tree: #4f6942;
+  --map-desert: #463c27;
+  --map-dune: #7a6638;
+  --map-peak: #4a4335;
+  --map-peak-shade: #3a3429;
+  --map-relief: #9d8f72;
+  --map-river: #4f86a3;
+  --map-grid: rgba(134, 189, 226, 0.16);
+  --map-route: #c3ccd3;
+  --map-label: #cfd8cf;
+  --map-halo-text: rgba(36, 32, 28, 0.92);
+  --map-road: #3d382f;
+}
+:root[data-theme="dark"] .district--high_street { background: #3a2d24; }
+:root[data-theme="dark"] .district--business_park { background: #263039; }
+:root[data-theme="dark"] .district--student_quarter { background: #322a38; }
+:root[data-theme="dark"] .district--seaside { background: #383223; }
+:root[data-theme="dark"] .district__blocks rect { fill: rgba(243, 234, 219, 0.07); }
+:root[data-theme="dark"] .district__street { stroke: rgba(243, 234, 219, 0.14); }
+:root[data-theme="dark"] .district__surf { fill: rgba(79, 134, 163, 0.5); }
+:root[data-theme="dark"] :is(.district__hint, .district__empty) { background: rgba(27, 23, 20, 0.85); }
+:root[data-theme="dark"] .starpin { background: rgba(36, 32, 28, 0.94); }
+:root[data-theme="dark"] .worldmap__halo { mix-blend-mode: screen; }
+:root[data-theme="dark"] .cityboard__sea path { stroke: rgba(134, 189, 226, 0.35); }
+:root[data-theme="dark"] .worldmap__miniview { fill: rgba(243, 234, 219, 0.12); }
+
+/* ── the menu matrix (screens/planning/MenuMatrix.tsx: its SVG keeps the light colours as attributes) ── */
+:root[data-theme="dark"] .mm__q--puzzle { fill: var(--plum-wash); }
+:root[data-theme="dark"] .mm__q--star { fill: var(--cheer); }
+:root[data-theme="dark"] .mm__q--dog { fill: var(--quiet-wash); }
+:root[data-theme="dark"] .mm__q--ploughhorse { fill: var(--sky-wash); }
+:root[data-theme="dark"] .mm__rule { stroke: var(--paper); }
+:root[data-theme="dark"] .mm__t--puzzle { fill: var(--plum-ink); }
+:root[data-theme="dark"] .mm__t--star { fill: var(--amber-ink); }
+:root[data-theme="dark"] .mm__t--dog { fill: var(--ink-soft); }
+:root[data-theme="dark"] .mm__t--ploughhorse { fill: var(--sky-ink); }
+:root[data-theme="dark"] .mm__axis { fill: var(--ink-soft); }
+:root[data-theme="dark"] .mm__halo--puzzle { stroke: var(--plum-wash); }
+:root[data-theme="dark"] .mm__dot { stroke: var(--on-fill); }
+:root[data-theme="dark"] .mm__label { fill: var(--ink); stroke: var(--paper); }
+
+/* ── the canvases' art (canvas/artPalette.ts reads --art-<key> for the floor and the hands-on kitchen): the same room
+   at night, lamps on. Light has no --art-* at all, so the light pictures are exactly as they were. ── */
+:root[data-theme="dark"] {
+  --art-outline: #150e09;
+  --art-shadow: rgba(0, 0, 0, 0.38);
+  --art-floor-a: #6e5539; --art-floor-b: #664e34; --art-floor-grain: rgba(0, 0, 0, 0.16); --art-floor-joint: rgba(0, 0, 0, 0.3);
+  --art-tile-a: #4b524c; --art-tile-b: #444b45; --art-grout: #383e3a;
+  --art-wall: #4b3726; --art-wall-top: #66503a; --art-wall-face: #372719; --art-splash: #403d37; --art-splash-grout: #34312c;
+  --art-steel: #858d91; --art-steel-top: #9ba3a7; --art-steel-dark: #5f686d; --art-steel-face: #70797d; --art-steel-deep: #485055;
+  --art-hob: #252220; --art-hob-top: #34302d;
+  --art-table: #7d5c37; --art-table-top: #8f6b42; --art-table-edge: #5b3f20; --art-chair: #5a3c21; --art-chair-top: #6e4a2a;
+  --art-bar-wood: #3d2a1b; --art-bar-top: #5b3f29; --art-bar-face: #33231a;
+  --art-glass: #6f8b97; --art-glass-shine: rgba(255, 255, 255, 0.35); --art-water: #4f7b8e; --art-oil: #b48a35;
+  --art-board: #8f6f47; --art-board-grain: rgba(0, 0, 0, 0.25); --art-carpet: #5b4f40; --art-carpet-dot: rgba(0, 0, 0, 0.18);
+  --art-leaf: #3f7238; --art-leaf-deep: #2c5428; --art-pot: #7d4c2a; --art-lamp: rgba(255, 206, 130, 0.3);
+  --art-paving: #4b4840; --art-paving-alt: #46433b; --art-paving-joint: #3a3832; --art-kerb: #5a564d; --art-road: #2d2b28; --art-road-line: #8a857a;
+}
+:root[data-theme="dark"] .dayrhythm__beat--morning.is-now .dayrhythm__icon { color: var(--on-fill); }
+/* the menu matrix's phone list rows (phone.css) were paper with a little see-through */
+:root[data-theme="dark"] .mmlist__row { background: rgba(36, 32, 28, 0.85); }

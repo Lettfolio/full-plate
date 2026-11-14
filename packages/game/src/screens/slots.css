@@ -12,9 +12,9 @@
 .slot__name { margin: 0; font-size: var(--fs-heading, var(--fs-h3)); line-height: var(--lh-heading, 1.2); overflow-wrap: anywhere; flex: 1; }
 .slot__path { flex: none; }
 .slot__path--owner { background: var(--basil-wash); color: var(--basil-deep); }
-.slot__path--career { background: var(--sky-wash); color: #1f5577; }
+.slot__path--career { background: var(--sky-wash); color: var(--sky-ink-3); }
 .slot__path--empire { background: var(--tomato-wash); color: var(--tomato-deep); }
-.slot__path--stars { background: var(--plum-wash); color: #5d3a6c; }
+.slot__path--stars { background: var(--plum-wash); color: var(--plum-ink-2); }
 .slot__sub { font-size: var(--fs-sm); color: var(--ink-soft); }
 .slot__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-variant-numeric: tabular-nums; }
 .slot__day, .slot__meta .money { font-family: var(--font-display); font-weight: 600; font-size: 20px; }

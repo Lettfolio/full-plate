@@ -136,7 +136,7 @@ export async function roomPicture(game: GameState, w: number, h: number): Promis
     Object.assign(c.style, { position: "fixed", left: "-10000px", top: "0", width: `${w}px`, height: `${h}px`, visibility: "hidden" });
     document.body.appendChild(c);
     try {
-      const view = new RestaurantView(c);
+      const view = new RestaurantView(c, "light"); // Round 15 (C): the postcard keeps its own (light) look in dark
       view.resize(w, h, 2);
       view.render(game, { content, speed: 0, now: 1000, reducedMotion: true });
     } finally { c.remove(); }
@@ -323,7 +323,9 @@ export async function saveWinPicture(game: GameState, win: { title: string; day:
   if (!x) return "failed";
   const b = currentBrand() ?? resolveBrand(undefined, game.restaurantName);
   const css = getComputedStyle(document.documentElement);
-  const v = (n: string, f: string) => css.getPropertyValue(n).trim() || f;
+  // Round 15 (C): a picture keeps the light look in dark (the fallbacks are the light tokens)
+  const dark = document.documentElement.getAttribute("data-theme") === "dark";
+  const v = (n: string, f: string) => (dark ? f : css.getPropertyValue(n).trim() || f);
   x.fillStyle = v("--cream", "#fbf4e6"); x.fillRect(0, 0, 1200, 630);
   for (let i = 0; i < 1200; i += 60) { x.fillStyle = (i / 60) % 2 ? b.accent : b.primary; x.fillRect(i, 0, 60, 22); }
   const logo = await loadImage(logoDataUrl(b));

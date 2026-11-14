@@ -32,7 +32,7 @@ export default function MenuMatrixPanel({ items, quadrants, names, highlight, on
       <MenuMatrix items={items} quadrants={quadrants} names={names} fallbackMargin={(m) => m.price - plateCost(content, m.dishId)} highlight={highlight} onHover={onHover} />
       <div className="matrix__legend">
         {(Object.keys(QUADRANT) as (keyof typeof QUADRANT)[]).map((q) => (
-          <div key={q}><b style={{ color: QUADRANT[q].colour }}>●</b> <Term id={QUADRANT_TERM[q]} inline><b>{QUADRANT[q].label}</b></Term> — {QUADRANT[q].hint}</div>
+          <div key={q}><b style={{ color: QUADRANT[q].colour }} aria-hidden="true">●</b> <Term id={QUADRANT_TERM[q]} inline><b>{QUADRANT[q].label}</b></Term> — {QUADRANT[q].hint}</div>
         ))}
       </div>
     </div>
