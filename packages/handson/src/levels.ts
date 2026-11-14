@@ -199,7 +199,7 @@ export function costLine(b: Breakdown): string {
 /** The one thing to try next time, from what cost the most (mods first: they are the level's own lesson). */
 export function tryNext(b: Breakdown, role: HandsOnRole, fallback: string): string {
   const worst = (["mod", "late", "drop", "timing"] as const).reduce((w, k) => (b[k] > b[w] ? k : w), "mod" as MissCause);
-  if (!b[worst]) return b.level < 2 ? `A clean shift. Try ${LEVEL_NAMES[b.level + 1]} next.` : "A clean shift at Head. Go for a longer streak.";
+  if (!b[worst]) return b.level < 2 ? `No misses at all — keep that rhythm, and ★★ here opens ${LEVEL_NAMES[b.level + 1]}.` : "No misses at Head. Go for a longer streak.";
   if (worst === "mod") {
     return role === "chef" ? "Read the slip first: a red mark on the board means leave it out — let the knife pass it."
       : role === "server" ? "Allergy plates travel alone: serve what you're holding, then fetch the nut-free plate on its own."

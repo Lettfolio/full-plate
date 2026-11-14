@@ -260,7 +260,7 @@ describe("R15-F: the breakdown and the one thing to try", () => {
     expect(tryNext(b, "chef", "fallback")).toMatch(/oldest first/);
     expect(tryNext({ ...b, mod: 3 }, "server", "fallback")).toMatch(/Allergy plates travel alone/);
     expect(tryNext({ ...b, late: 0, mod: 0, drop: 0, timing: 2 }, "bar", "fallback")).toBe("fallback");
-    expect(tryNext({ ...b, late: 0, mod: 0, drop: 0 }, "bar", "x")).toMatch(/Try Head next/);
+    expect(tryNext({ ...b, late: 0, mod: 0, drop: 0 }, "bar", "x")).toMatch(/opens Head/);
     expect(costLine({ ...b, late: 0, mod: 0, drop: 0 })).toBe("nothing — a clean shift");
   });
 

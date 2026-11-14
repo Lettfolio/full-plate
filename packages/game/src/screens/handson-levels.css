@@ -1,0 +1,55 @@
+/* Round 15 (F): the hands-on levels — the pause card, the first-run callout, practice (screens/PracticeShift.tsx).
+   Loaded with the HandsOnShift chunk. Text ≥ 13 px, controls ≥ 44 px; no motion here except the callout's fade, which
+   reduced motion and Settings › Animations off both remove. */
+
+.lvl-pause {
+  position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(400px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow-y: auto;
+  background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: var(--r-lg);
+  padding: 12px 16px 14px; box-shadow: var(--shadow-lift);
+}
+.lvl-pause h3 { font-family: var(--font-display); font-size: 22px; font-weight: 600; margin: 0 0 6px; }
+.lvl-pause p { margin: 0 0 6px; font-size: max(13px, var(--fs-sm)); line-height: 1.4; }
+.lvl-pause__row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.lvl-pause__row .btn { min-height: 44px; }
+
+.lvl-callout {
+  position: absolute; z-index: 3; left: 50%; top: 86px; transform: translateX(-50%); /* under the canvas header (80 px; the phone strip is 52) */
+  width: max-content; max-width: min(560px, calc(100% - 24px)); pointer-events: none;
+  background: var(--ink); color: var(--paper); border-radius: 14px; padding: 8px 14px;
+  font-size: max(13px, var(--fs-sm)); font-weight: 800; line-height: 1.35; text-align: center;
+  animation: lvl-fade 0.25s ease-out;
+}
+.lvl-callout__slow {
+  display: inline-block; background: var(--star); color: var(--ink); border-radius: 999px; padding: 0 8px; margin-right: 4px;
+  font-size: 13px; font-weight: 900;
+}
+@keyframes lvl-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lvl-callout { animation: none; } }
+html[data-motion="off"] .lvl-callout { animation: none; }
+
+/* practice: the shift fills the window over My shift; the end card sits over it */
+.practice { position: fixed; inset: 0; z-index: 40; background: var(--surface-page); display: flex; flex-direction: column; }
+.practice > .handson { flex: 1; min-height: 0; }
+.practice-end {
+  position: fixed; inset: 0; z-index: 41; display: grid; place-items: center; padding: 16px;
+  background: color-mix(in srgb, var(--ink) 55%, transparent); overflow-y: auto;
+}
+.practice-end__card {
+  width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--paper); color: var(--ink);
+  border: 3px solid var(--ink); border-radius: var(--r-lg); padding: 14px 18px 16px; box-shadow: var(--shadow-lift);
+}
+.practice-end__card h2 { font-family: var(--font-display); font-size: 26px; font-weight: 600; margin: 0 0 2px; }
+.practice-end__stars { font-size: 28px; letter-spacing: 4px; color: var(--amber-deep); margin: 2px 0 4px; }
+.practice-end__card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0; font-size: max(13px, var(--fs-sm)); }
+.practice-end__card dt { color: var(--ink-soft); }
+.practice-end__card dd { margin: 0; font-weight: 800; }
+.practice-end__try { background: var(--amber-wash); border-radius: 10px; padding: 8px 12px; margin: 8px 0; font-size: max(13px, var(--fs-sm)); }
+.practice-end__row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.practice-end__row .btn { min-height: 44px; }
+
+/* My shift: the practice kitchen card */
+.practice-card__seg { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.practice-card__seg .btn { min-height: 44px; min-width: 44px; }
+.practice-card__bests { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 2px 10px; font-size: 13px; margin: 8px 0 4px; }
+.practice-card__bests > b { font-size: 13px; }

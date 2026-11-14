@@ -4,8 +4,11 @@ import type { ContentPack, GameState } from "@full-plate/sim-core";
 import {
   botInput, createInputSource, createSession, hitTest, nextHint, padToMin, railSlotRect, railTagRect, readPalette, render, shiftTempo, stationRect, summarise,
   updateSession, yourStations, type HandsOnResult, type HandsOnRole, type HandsOnSession, type HandsOnView, type InputSource, type Rect, type ShiftSummary,
-  type Palette, type StationPlan,
+  type Palette, type StationPlan, LEVEL_NAMES, MECHANIC_LINE, MILESTONES, breakdownOf, costLine, mechanicNow, type Mechanic, type ShiftLevel,
 } from "@full-plate/handson";
+import { bestKey, chooseLevel, chosenLevel, markMechanic, mechanicSeen, mergeBests, readBests, recordShift, SLOW_MO, starText, unlockedLevel, writeBests, type Bests } from "./handsonLevels";
+import { playSfx } from "../lib/sfx";
+import "./handson-levels.css";
 import { content, HOOKS, SERVICE_TICKS } from "../sim";
 import { clockLabel } from "../lib/calendar";
 import { modalOpen } from "../lib/modal";
@@ -42,6 +45,8 @@ const AUTOPILOT = (() => {
   try { return devSwitches() ? parseAutopilot(new URLSearchParams(window.location.search).get("autopilot")) : undefined; } catch { return undefined; }
 })();
 const STEP = 1 / 60;
+/** Round 15 (F): the how-to's "seen" key for practice (its restaurant's seed changes every run). */
+export const PRACTICE_ONBOARD_SEED = 1515;
 
 interface Props {
   game: GameState;
@@ -67,6 +72,20 @@ interface Props {
   remote?: HandsOnRemote;
   /** R13 review: the pack the session names dishes from (a live guest's carries the host's invented dishes). Default: the game's. */
   pack?: ContentPack;
+  /**
+   * Round 15 (F): the skill level. Absent: the level picked for real shifts (handsonLevels chosenLevel, never above
+   * what's unlocked); a live co-op shift (`remote`) always plays the shift as it was before levels.
+   */
+  level?: ShiftLevel;
+  /** Round 15 (F): the save's personal bests (PathMeta.handsOnBests); merged with this device's. */
+  bests?: Bests;
+  /** Round 15 (F): the bests changed (a new best or an unlock): the game keeps them in the save. */
+  onBests?: (bests: Bests) => void;
+  /** Round 15 (F): practice (screens/PracticeShift): a timed shift on a stand-in restaurant. */
+  practice?: boolean;
+  shiftSeconds?: number;
+  /** Round 15 (F): a timed shift's clock ran out (called once). */
+  onOver?: (summary: ShiftSummary) => void;
 }
 
 /** Round 13 (F): what a live co-op shift hooks into the loop — where you are each frame, and a layer over the stage. */
@@ -124,11 +143,11 @@ export function onboardTargetRect(step: OnboardStep, session: HandsOnSession, vi
  * The playable shift (packages/handson): one 60 fps fixed-step loop reads keyboard/gamepad, steps the session, turns
  * its results into PLAYER_* commands, advances the sim at its own pace and draws. Mirrors handson/demo/main.ts.
  */
-export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look, tutorial = true, runTicks, sendResults, onLeave, onSkip, onDone, onScore, remote, pack }: Props) {
+export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look, tutorial = true, runTicks, sendResults, onLeave, onSkip, onDone, onScore, remote, pack, level: levelProp, bests: saveBests, onBests, practice, shiftSeconds, onOver }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const live = useRef({ game, runTicks, sendResults, onScore, remote });
-  live.current = { game, runTicks, sendResults, onScore, remote };
+  const live = useRef({ game, runTicks, sendResults, onScore, remote, onOver, onBests });
+  live.current = { game, runTicks, sendResults, onScore, remote, onOver, onBests };
   const sessionRef = useRef<HandsOnSession | null>(null);
   /** Round 13 (review): where you are, for a live partner's layer (the upright phone's camera follows you). */
   const focusOf = useCallback(() => sessionRef.current?.player ?? null, []);
@@ -147,21 +166,58 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
   const touchCtl = useRef(createTouchControl());
   const inputRef = useRef<InputSource | null>(null);
   const storage = prefsStorage(); // R13-E: namespaced, memory when blocked
+  // Round 15 (F): the level (none in live co-op), the bests (this device's and the save's), slow motion for a first run.
+  const bestsRef = useRef<Bests>(mergeBests(readBests(storage), saveBests));
+  const [level, setLevel] = useState<ShiftLevel | undefined>(() => (remote ? undefined : levelProp ?? chosenLevel(storage, role, bestsRef.current)));
+  const levelRef = useRef(level);
+  levelRef.current = level;
+  const slowRef = useRef<Mechanic | null>(null);
+  const [callout, setCallout] = useState<string | null>(null);
+  const [said, setSaid] = useState("");
   // Round 13 (C): on a phone the three-card how-to (once per role on this device) stands in for the R7 spotlight steps.
+  // Round 15 (F): practice's stand-in restaurant changes every run, so its how-to is keyed to one practice seed.
+  const onboardSeed = practice ? PRACTICE_ONBOARD_SEED : game.seed;
   const [onboard, setOnboard] = useState<number | null>(() =>
-    (layout !== "desk" ? phoneHowToSeen(storage, role) || onboardSeen(storage, game.seed, role) : onboardSeen(storage, game.seed, role)) ? null : 0);
+    (layout !== "desk" ? phoneHowToSeen(storage, role) || onboardSeen(storage, onboardSeed, role) : onboardSeen(storage, onboardSeed, role)) ? null : 0);
   const onboardRef = useRef(onboard);
   onboardRef.current = onboard;
   const [stage, setStage] = useState({ width: 0, height: 0 });
+
+  // Round 15 (F): one place that builds the session (at mount, and when the pause card switches level).
+  const newSession = (lv: ShiftLevel | undefined): HandsOnSession => createSession(live.current.game, role, {
+    content: pack ?? content, tutorial, ...(playerStaffId ? { playerStaffId } : {}), ...(station ? { station, sousLead: true } : {}), ...(look ? { look } : {}),
+    ...(lv !== undefined ? { level: lv } : {}), ...(shiftSeconds ? { shiftSeconds } : {}),
+  });
+  // Round 15 (F): bests are kept as the shift goes (this device, every 10 s at most) and handed to the save at the end.
+  const bestsDirty = useRef(false);
+  const bestsWritten = useRef(0);
+  const keepBests = (sum: ShiftSummary, final = false) => {
+    if (sum.level !== undefined) {
+      const k = bestKey(sum.role, sum.level);
+      const r = recordShift(bestsRef.current, sum);
+      if (JSON.stringify(r.bests[k]) !== JSON.stringify(bestsRef.current[k])) { bestsRef.current = r.bests; bestsDirty.current = true; }
+    }
+    if (!bestsDirty.current) return;
+    const now = performance.now();
+    if (final || now - bestsWritten.current > 10_000) { writeBests(storage, bestsRef.current); bestsWritten.current = now; }
+    if (final) { bestsDirty.current = false; live.current.onBests?.(bestsRef.current); }
+  };
+  const restartAt = (lv: ShiftLevel) => {
+    chooseLevel(storage, role, lv);
+    if (sessionRef.current) keepBests(summarise(sessionRef.current), true);
+    setLevel(lv);
+    levelRef.current = lv;
+    sessionRef.current = newSession(lv);
+    setPaused(false);
+    canvasRef.current?.focus();
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
     const input = createInputSource(window);
     inputRef.current = input;
-    sessionRef.current = createSession(live.current.game, role, {
-      content: pack ?? content, tutorial, ...(playerStaffId ? { playerStaffId } : {}), ...(station ? { station, sousLead: true } : {}), ...(look ? { look } : {}),
-    });
+    sessionRef.current = newSession(levelRef.current);
     let raf = 0;
     let last = performance.now();
     let acc = 0;
@@ -169,6 +225,8 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
     let sheetWasOpen = false;
     let lastHud = 0;
     let alive = true;
+    let overSent = false;
+    let lastSaid = -1;
     // Round 8: theme colours read from the canvas once per resize; dpr capped at 2; `?perf=1` frame counter.
     let palette: Palette = readPalette(canvas);
     const perf = perfEnabled() ? createPerfMeter("handson") : undefined;
@@ -199,8 +257,10 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
       if (sheetWasOpen && !sheet) canvasRef.current?.focus();
       sheetWasOpen = sheet;
       if (!pausedRef.current && onboardRef.current === null && !sheet && L.game.phase === "service") {
-        acc += dt;
-        tickAcc += dt;
+        // Round 15 (F): a mechanic met for the first time runs (with the restaurant) in slow motion until it's done.
+        const speed = slowRef.current ? SLOW_MO : 1;
+        acc += dt * speed;
+        tickAcc += dt * speed;
         input.setTouch(touchCtl.current.read(sessionRef.current!));
         // Playtests/attract mode: `?autopilot=0.4[,0.5]` lets the package's hint-following bot play (skill, pace).
         const inp = AUTOPILOT ? botInput(sessionRef.current!, L.game, AUTOPILOT.skill, AUTOPILOT.pace) : input.read();
@@ -216,11 +276,25 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
           const b = resultBuzz(results);
           if (b !== undefined) buzz(b);
         }
+        // Round 15 (F): the rhythm's last word (a miss in five words, a streak milestone) for the live region, a cheer.
+        const rh = sessionRef.current!.rhythm?.last;
+        if (rh && rh.at !== lastSaid) {
+          lastSaid = rh.at;
+          setSaid(rh.text);
+          if (rh.good) { playSfx("good"); buzz(BUZZ.done); }
+        }
+        const mech = mechanicNow(sessionRef.current!);
+        if (slowRef.current && mech !== slowRef.current) { markMechanic(storage, slowRef.current); slowRef.current = null; setCallout(null); }
+        if (mech && !slowRef.current && !mechanicSeen(storage, mech)) { slowRef.current = mech; setCallout(MECHANIC_LINE[mech]); }
+        const sess = sessionRef.current!;
+        if (sess.shift?.over && !overSent) { overSent = true; const sum = summarise(sess); keepBests(sum, true); L.onOver?.(sum); }
         const spt = secondsPerTick(sessionRef.current!, L.game);
         const due = Math.floor(tickAcc / spt);
         if (due > 0) {
           tickAcc -= due * spt;
-          L.onScore?.(summarise(sessionRef.current!));
+          const sum = summarise(sessionRef.current!);
+          keepBests(sum);
+          L.onScore?.(sum);
           L.runTicks(Math.min(due, 4));
         }
       }
@@ -245,7 +319,7 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
       (window as unknown as { __fpHandsOn?: unknown }).__fpHandsOn = {
         hint: () => (sessionRef.current ? nextHint(sessionRef.current, live.current.game)?.stationId ?? null : null),
         rect: (id: string) => { const r = at(); const sess = sessionRef.current; const sr = r && sess ? stationRect(sess, stageView(r, layoutRef.current), id) : undefined; return sr && r ? { x: r.left + sr.x, y: r.top + sr.y, w: sr.w, h: sr.h } : null; },
-        state: () => { const sess = sessionRef.current; if (!sess) return null; const b = botInput(sess, live.current.game, 1); return { prompt: sess.prompt ? { stationId: sess.prompt.stationId, enabled: sess.prompt.enabled } : null, verb: sess.activeAction?.verb ?? null, wantsUse: !!b.interact, points: sess.score.points, plates: sess.score.plates, served: sess.score.served, carrying: sess.carrying?.kind ?? null, player: { x: sess.player.x, y: sess.player.y } }; },
+        state: () => { const sess = sessionRef.current; if (!sess) return null; const b = botInput(sess, live.current.game, 1); return { prompt: sess.prompt ? { stationId: sess.prompt.stationId, enabled: sess.prompt.enabled } : null, verb: sess.activeAction?.verb ?? null, wantsUse: !!b.interact, points: sess.score.points, plates: sess.score.plates, served: sess.score.served, carrying: sess.carrying?.kind ?? null, player: { x: sess.player.x, y: sess.player.y }, level: sess.opts.level ?? null, streak: sess.rhythm?.streak ?? null, best: sess.rhythm?.best ?? null, slow: slowRef.current, over: !!sess.shift?.over }; },
         layout: () => layoutRef.current,
       };
     }
@@ -258,7 +332,7 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
       input.dispose();
       inputRef.current = null;
       if (devHook) delete (window as unknown as { __fpHandsOn?: unknown }).__fpHandsOn;
-      if (sessionRef.current) onDone(summarise(sessionRef.current));
+      if (sessionRef.current) { const sum = summarise(sessionRef.current); keepBests(sum, true); onDone(sum); }
     };
     // The session lives for the whole mount; role/playerStaffId don't change while mounted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -279,11 +353,11 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
   const phoneCards = phone ? phoneHowToCards(role, layout, station) : [];
   const stepCount = phone ? phoneCards.length : deskSteps.length;
   const finish = useCallback(() => {
-    markOnboardSeen(storage, game.seed, role);
+    markOnboardSeen(storage, onboardSeed, role);
     if (layoutRef.current !== "desk") markPhoneHowToSeen(storage, role);
     setOnboard(null);
     canvasRef.current?.focus();
-  }, [storage, game.seed, role]);
+  }, [storage, onboardSeed, role]);
   const next = () => (onboard === null ? undefined : onboard + 1 >= stepCount ? finish() : setOnboard(onboard + 1));
 
   // Round 7: autopilot playtests page through the onboarding on their own.
@@ -359,7 +433,11 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
   const leaveBtn = jumpIn && onLeave
     ? <button className="btn handson__btn handson__leave" onClick={() => s && onLeave(summarise(s))}>{phone ? <Term id="office" inline inButton="passive">Office</Term> : "Back to the office"}</button>
     : null;
-  const skipBtn = (
+  const skipBtn = practice ? (
+    <button className="btn btn--ghost handson__btn handson__skip" onClick={() => { if (s) { const sum = summarise(s); keepBests(sum, true); onOver?.(sum); } onSkip(); }} aria-label={phone ? "End practice" : undefined}>
+      {phone ? <><span aria-hidden="true">⏹</span><span className="handson__word" aria-hidden="true">End</span></> : "End practice"}
+    </button>
+  ) : (
     <button className="btn btn--ghost handson__btn handson__skip" onClick={() => { if (s) onScore?.(summarise(s)); onSkip(); }} aria-label={phone ? (jumpIn ? "Skip to close" : "Skip to end of shift") : undefined}>
       {phone ? <><span aria-hidden="true">⏭</span><span className="handson__word" aria-hidden="true">Skip</span></> : jumpIn ? "Skip to close" : "Skip to end of shift"}
     </button>
@@ -386,7 +464,7 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
   );
   const kicker = (
     <div className="handson__when">
-      <div className="xs faint handson__kicker">{shiftKicker(role, jumpIn, station)}</div>
+      <div className="xs faint handson__kicker">{level !== undefined ? `${LEVEL_NAMES[level]} · ` : ""}{practice ? shiftKicker(role, false, station).replace("Your shift", "Practice") : shiftKicker(role, jumpIn, station)}</div>
       <div className="handson__clock">{clockLabel(game.tick)}</div>
     </div>
   );
@@ -424,10 +502,15 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
         </div>
       )}
       {phone && onboard !== null && <HandsOnHowTo cards={phoneCards} step={onboard} onNext={next} onSkip={finish} />}
-      {paused && <div className="paused-badge">PAUSED</div>}
+      {paused && level === undefined && <div className="paused-badge">PAUSED</div>}
+      {paused && level !== undefined && s && <PauseCard session={s} level={level} bests={bestsRef.current} practice={!!practice} onLevel={restartAt} onResume={() => { setPaused(false); canvasRef.current?.focus(); }} />}
+      {callout && !paused && onboard === null && (
+        <div className="lvl-callout" role="status"><span className="lvl-callout__slow">Slow motion</span> {callout}</div>
+      )}
+      <div className="sr-only" aria-live="polite">{said}</div>
     </>
   );
-  const practice = !HOOKS.player && (
+  const simPractice = !practice && !HOOKS.player && (
     <div className="banner banner--amber" role="status">
       <span aria-hidden="true">🧪</span>
       <span>Practice mode: this build's sim doesn't take hands-on results yet, so the team cooks and serves as usual while you play.</span>
@@ -443,12 +526,13 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
       {!sideways && (
         <div className="handson__bar">
           {kicker}
-          {!upright && (
+          {!upright && !practice && (
             <div className="clock__track" style={{ flex: 1 }}>
               <div className="clock__bar"><div className="clock__fill" style={{ width: `${progress * 100}%` }} /></div>
               <div className="clock__ends"><span>12:00</span><span>22:00</span></div>
             </div>
           )}
+          {practice && !upright && <span className="spacer" />}
           {!touch && (
             <div className="handson__keys xs muted" aria-hidden="true">
               <kbd>WASD</kbd> walk · <kbd>E</kbd> use · <kbd>Q</kbd> drop
@@ -471,7 +555,7 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
           </div>
         )}
         <div className="handson__main">
-          {practice}
+          {simPractice}
           <div className="handson__stage" ref={wrapRef}>
             {canvasEl}
             {!phone && touch && onboard === null && (
@@ -517,3 +601,30 @@ export function onboardCardStyle(spot: Rect, stage: { width: number; height: num
     ? { left, top: spot.y + spot.h + 16, "--arrow-x": arrow }
     : { left, bottom: stage.height - spot.y + 16, "--arrow-x": arrow };
 }
+
+/**
+ * Round 15 (F): the pause card at a level — the streak, what has cost points so far, the personal best here, and (not
+ * in practice) a switch to another unlocked level, which starts this shift's score again.
+ */
+function PauseCard({ session, level, bests, practice, onLevel, onResume }: { session: HandsOnSession; level: ShiftLevel; bests: Bests; practice: boolean; onLevel: (l: ShiftLevel) => void; onResume: () => void }) {
+  const bd = breakdownOf(session);
+  const pb = bests[bestKey(session.role, level)];
+  const top = unlockedLevel(bests, session.role);
+  const others = ([0, 1, 2] as const).filter((l) => l !== level && l <= top);
+  return (
+    <div className="lvl-pause" role="dialog" aria-modal="false" aria-labelledby="lvl-pause-h">
+      <h3 id="lvl-pause-h">Paused · {LEVEL_NAMES[level]}</h3>
+      <p className="small">Streak <b>{session.rhythm?.streak ?? 0}</b> · best this shift <b>{bd?.best ?? 0}</b> · {session.score.points} points</p>
+      <p className="small">What's cost you so far: <b>{bd ? costLine(bd) : "—"}</b></p>
+      <p className="small muted">{pb ? `Your best at ${LEVEL_NAMES[level]}: ${pb.points} points ${starText(pb.stars)}, a streak of ${pb.streak}.` : `No best at ${LEVEL_NAMES[level]} yet.`}</p>
+      <div className="lvl-pause__row">
+        <button className="btn btn--primary handson__btn" onClick={onResume} autoFocus>Resume</button>
+        {!practice && others.map((l) => <button key={l} className="btn handson__btn" onClick={() => onLevel(l)}>Play at {LEVEL_NAMES[l]}</button>)}
+      </div>
+      {!practice && others.length > 0 && <p className="xs muted">Switching level starts this shift's score again.</p>}
+    </div>
+  );
+}
+
+/** Round 15 (F): streak milestones worth a cheer (re-exported for tests). */
+export const STREAK_CHEERS = MILESTONES;

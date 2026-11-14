@@ -93,6 +93,8 @@ export type AppAction =
   | { type: "resumeHandsOn" }
   | { type: "handsOnResults"; results: HandsOnResult[] }
   | { type: "handsOnScore"; summary: ShiftSummary }
+  /** Round 15 (F): hands-on personal bests changed (a shift or practice): kept in the save. */
+  | { type: "handsOnBests"; bests: NonNullable<PathMeta["handsOnBests"]> }
   | { type: "tastingMenu"; menuId: string | null }
   | { type: "command"; cmd: Command }
   /** Round 12 (F): a dish the player invented goes into the cookbook (the sheet then adds it to the menu). */
@@ -433,6 +435,8 @@ function reduce(s: AppState, a: AppAction): AppState {
     }
     case "handsOnScore":
       return s.game?.phase === "service" ? { ...s, meta: { ...s.meta, shiftSummary: a.summary } } : s;
+    case "handsOnBests": // R15-F
+      return { ...s, meta: { ...s.meta, handsOnBests: a.bests } };
     case "actNow":
       return s.game ? applyTip(s, a.commands, a.done) : s;
     case "actTomorrow":

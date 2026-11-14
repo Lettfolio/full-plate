@@ -164,6 +164,8 @@ export function App() {
   const sendResults = useCallback((results: HandsOnResult[]) => dispatch({ type: "handsOnResults", results }), []);
   const dismissToast = useCallback(() => dispatch({ type: "dismissToast" }), []);
   const reportScore = useCallback((summary: ShiftSummary) => dispatch({ type: "handsOnScore", summary }), []);
+  // R15-F: hands-on personal bests (a shift or practice) kept in the save.
+  const keepBests = useCallback((bests: NonNullable<PathMeta["handsOnBests"]>) => dispatch({ type: "handsOnBests", bests }), []);
   const notify = useCallback((text: string, link?: ToastLink) => dispatch({ type: "toast", text, tone: "info", ...(link ? { link } : {}) }), []);
   const [planTab, setPlanTab] = useState<PlanningTab>("menu");
   const [lastShift, setLastShift] = useState<ShiftSummary | null>(null);
@@ -426,10 +428,10 @@ export function App() {
       {meta.challenge && <Suspense fallback={null}><ChallengeHud game={game} meta={meta} /></Suspense>}
       <main className={`screen ${inService ? "screen--fixed" : ""}`}>
         <Suspense fallback={<Loading />}>
-        {game.phase === "planning" && career && !employerOut && <div className="page"><MyShift game={game} meta={meta} career={career} sendCareer={sendCareer} send={send} /></div>}
+        {game.phase === "planning" && career && !employerOut && <div className="page"><MyShift game={game} meta={meta} career={career} sendCareer={sendCareer} send={send} onBests={keepBests} /* R15-F */ /></div>}
         {(employerOut && !inService) && (
           <div className="page">
-            <MyShift game={game} meta={meta} career={career!} sendCareer={sendCareer} send={send} />
+            <MyShift game={game} meta={meta} career={career!} sendCareer={sendCareer} send={send} onBests={keepBests} /* R15-F */ />
             <div className="openbar"><span className="spacer" /><button className="btn btn--primary btn--xl" onClick={nextDay}>Next day →</button></div>
           </div>
         )}
@@ -471,6 +473,7 @@ export function App() {
             onDone={setLastShift}
             onScore={reportScore}
             {...(coopRemote ? { remote: coopRemote } : {})}
+            bests={meta.handsOnBests} onBests={keepBests} /* R15-F */
           />
           </ChunkBack>
         )}
