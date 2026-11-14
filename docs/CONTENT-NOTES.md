@@ -1427,3 +1427,11 @@ All game-side; no balance knob, and the sim reads none of the text.
   surprise", "Good {dish}, but…"). A "Cola or lemonade" guest is given one of the two at display time (game side).
 - **`regulars.json`**: new `lapsed` pool (6 lines, `{name}` only; validator: ≥ 6, no other placeholder): the words
   for a VIP order that passed three weekdays unmet ("{name} went elsewhere that night…"). No photo; the story moves on.
+
+## Round 15 — A: lines for the day's special
+
+New keys only. `gossip.json` reactions `specialSoldOut`, `specialHit`, `specialStale` (3 lines each, `{dish}`,
+`{restaurant}`, `{district}`; added to `GOSSIP_REACTIONS`, so the validator wants ≥ 3). `rival.json` `specialPosts`
+(6 lines, any personality; optional in `RivalData`, ≥ 6 when present). Game-side picks: `lib/gossip.ts` (a sold-out
+special is its own hard news instead of "ran out"; hit and stale are soft news), `lib/rival.ts` (kind
+`yourSpecial` after a sell-out or a hit, never over a bad night).

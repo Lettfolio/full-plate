@@ -223,3 +223,13 @@ CANCEL_ORDER rounds a partial refund down (order 2, cancel 1 no longer beats buy
   an init script that makes `window.localStorage` throw for "storage blocked".
 - **Type audit:** `node packages/game/scripts/type-audit.mjs` covers Your games, rename, delete, New game's slot choice and
   the save mark sheet.
+
+## Round 15 — A: the day's special and the emergency order
+
+New optional state, all absent in a game that never uses them (so such a save is byte-identical to master's):
+`GameState.special` `{ day, dishId, markup, streak }` (kept after its day so tomorrow's run can be counted),
+`GameState.emergency` `{ day, qty, cost, premium }` (dropped each morning), `KitchenTicket.special` (a plate of the
+special), `DayResult.special` and `DayResult.emergency`. All are in sim-core's `validate.ts` schema (bounded), so a
+save file, the account copy and the device cache accept them; save version stays 1. New corpus file
+`r15-owner-special-d8.json.gz` (a special on the board, a rush delivery in, past specials in the history); every
+older corpus save still loads and plays (`corpus.test.ts`).
