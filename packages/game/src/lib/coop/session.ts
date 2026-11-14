@@ -9,12 +9,16 @@
  * it wrote, so it is trustworthy — is in `JoinResult`, in `watchGuest`'s callback and in `partnerOf(code)` (for the
  * live shift's `by` check). Ending a session deletes my document; stale ones are swept the next time I'm here.
  */
-import { codeFits, codeOwners, errCode, newCode, parseCode, readMe, slowKey, writeMe, type Me, type SDb } from "../../state/share";
+import { checkMarker, codeFits, codeOwners, errCode, newCode, parseCode, readMe, slowKey, writeMe, type Me, type SDb } from "../../state/share";
+import { CAPS, COUNTS, dropList, readCapped, sizeOf, usable, usableRows } from "./limits";
 import { checkGuest, checkHost, coopMePath, expired, guestDoc, guestPath, hostDoc, hostPath, SESSION_MS, UID_RE, type GuestDoc, type HostDoc } from "./protocol";
 
 type L = { db: SDb; uid: string };
 
-/** Writes the newest body of one document, one write in flight at a time. After `remove()` it writes nothing more. */
+/**
+ * Writes the newest body of one document, one write in flight at a time. After `remove()` it writes nothing more.
+ * Round 15 (E): a host or guest body over its cap (limits.ts) is not written (`failed = "too_big"`).
+ */
 export class DocWriter<T extends object> {
   private body: T;
   private queued = false;
@@ -34,6 +38,8 @@ export class DocWriter<T extends object> {
     try {
       while (this.queued && !this.closed) {
         this.queued = false;
+        const kind = this.path.endsWith("/host") ? "host" : this.path.endsWith("/guest") ? "guest" : null;
+        if (kind && sizeOf(this.body) > CAPS[kind]) { this.failed = "too_big"; this.onFail?.(this.failed); continue; }
         try { await this.db.doc(this.path).set(this.body as Record<string, unknown>); this.failed = null; }
         catch (e) { this.failed = errCode(e); this.onFail?.(this.failed); }
       }
@@ -57,7 +63,7 @@ async function marker(l: L, edit: (j: string[]) => string[]): Promise<void> {
   const s = await ref.get();
   const j = s.exists ? (Array.isArray(s.data()?.j) ? (s.data()!.j as unknown[]).filter((x): x is string => typeof x === "string" && /^j[0-9a-f]{32}$/.test(x)) : []) : [];
   const next = [...new Set(edit(j))].slice(-20);
-  if (!s.exists || JSON.stringify(next) !== JSON.stringify(j)) await ref.set({ kind: "fp-coop-me", v: 2, j: next });
+  if (!s.exists || JSON.stringify(next) !== JSON.stringify(j) || sizeOf(s.data()) > CAPS.coopMe) { await ref.set({ kind: "fp-coop-me", v: 2, j: next }); dropList(l.db, "fpc"); }
 }
 async function note(l: L, edit: (c: Me["coop"]) => Me["coop"]): Promise<void> {
   const me = await readMe(l);
@@ -82,6 +88,10 @@ export async function sweepCoop(l: L, now = Date.now(), codes: readonly string[]
 export async function hostStart(l: L, nick: string, now = Date.now(), code = newCode(l.uid)): Promise<{ code: string; writer: DocWriter<HostDoc> }> {
   if (!codeFits(code, l.uid)) throw { code: "invalid_argument" };
   await sweepCoop(l, now).catch(() => {});
+  // Round 15 (E): at most COUNTS.hosting sessions of mine at once — a new one ends the oldest
+  const mine = Object.entries((await readMe(l).catch(() => ({ coop: {} } as Pick<Me, "coop">))).coop).filter(([, n]) => n.role === "host" && n.exp > now).sort((a, b) => a[1].exp - b[1].exp);
+  const over = mine.slice(0, Math.max(0, mine.length - (COUNTS.hosting - 1))).map(([c]) => c);
+  if (over.length) await sweepCoop(l, now, over).catch(() => {});
   await marker(l, (j) => j);
   const writer = new DocWriter<HostDoc>(l.db, hostPath(l.uid, code), hostDoc({ nick, createdAt: now }));
   await writer.patch({});
@@ -92,8 +102,7 @@ export async function hostStart(l: L, nick: string, now = Date.now(), code = new
 /** Host: pick up a session this device started (after a reload). Null if it's gone or expired. */
 export async function hostResume(l: L, code: string, dish: (id: string) => boolean, now = Date.now()): Promise<DocWriter<HostDoc> | null> {
   try {
-    const s = await l.db.doc(hostPath(l.uid, code)).get();
-    const h = s.exists ? checkHost(s.data(), dish) : null;
+    const h = await readCapped(l.db, hostPath(l.uid, code), "host", (raw) => checkHost(raw, dish));
     if (!h || h.stage === "ended" || expired(h, now)) return null;
     if (h.guest) partners.set(code, h.guest);
     return new DocWriter<HostDoc>(l.db, hostPath(l.uid, code), h);
@@ -110,8 +119,8 @@ export async function endHosting(l: L, code: string, writer?: DocWriter<HostDoc>
 export async function findHost(db: SDb, code: string, dish: (id: string) => boolean): Promise<{ hostId: string; host: HostDoc } | null> {
   const found: { hostId: string; host: HostDoc }[] = [];
   for (const id of await codeOwners(db, "fpc", code)) {
-    const s = await db.doc(hostPath(id, code)).get();
-    const h = s.exists ? checkHost(s.data(), dish) : null;
+    // Round 15 (E): over its cap or malformed: refused, and not fetched again this session
+    const h = await readCapped(db, hostPath(id, code), "host", (raw) => checkHost(raw, dish));
     if (h) found.push({ hostId: id, host: h });
   }
   return found.length === 1 ? found[0]! : null;
@@ -155,8 +164,9 @@ export async function leaveAsGuest(l: L, code: string, writer: DocWriter<GuestDo
  */
 export function watchHost(db: SDb, hostId: string, code: string, dish: (id: string) => boolean, next: (h: HostDoc | null) => void, error?: (code: string) => void, me?: string): () => void {
   let last: HostDoc | null = null;
-  return db.doc(hostPath(hostId, code)).onSnapshot((s) => {
-    const h = s.exists ? checkHost(s.data(), dish) : null;
+  const path = hostPath(hostId, code);
+  return db.doc(path).onSnapshot((s) => {
+    const h = s.exists ? usable(db, path, "host", s.data(), (raw) => checkHost(raw, dish)) : null;
     if (h && me && h.guest && h.guest !== me) { last = null; next(null); return; }
     // the host deletes the document when the day ends: once seen, its going means "ended"
     if (!h && last) { next({ ...last, stage: "ended" }); return; }
@@ -176,9 +186,10 @@ export function watchGuest(l: L, writer: DocWriter<HostDoc>, code: string, dish:
   const follow = (id: string) => {
     partners.set(code, id);
     let last: GuestDoc | null = null;
-    stopDoc = l.db.doc(guestPath(id, code)).onSnapshot((s) => {
+    const path = guestPath(id, code);
+    stopDoc = l.db.doc(path).onSnapshot((s) => {
       if (dead) return;
-      const g = s.exists ? checkGuest(s.data(), dish) : null;
+      const g = s.exists ? usable(l.db, path, "guest", s.data(), (raw) => checkGuest(raw, dish)) : null;
       // the guest deletes the document on leaving: once seen, its going means "left"
       if (!g && last) { next({ ...last, ended: true }, id); return; }
       last = g;
@@ -193,14 +204,14 @@ export function watchGuest(l: L, writer: DocWriter<HostDoc>, code: string, dish:
       if (dead || busy || writer.current.guest) return;
       busy = true;
       try {
-        for (const d of s.docs) {
-          if (d.id === l.uid || !UID_RE.test(d.id)) continue;
-          const g = await l.db.doc(guestPath(d.id, code)).get();
-          const gd = g.exists ? checkGuest(g.data(), dish) : null;
+        // Round 15 (E): markers over their cap, or with more join keys than the game keeps, are refused
+        for (const id of usableRows(l.db, "fpc", "coopMe", s.docs, (id, raw) => (UID_RE.test(id) && checkMarker("fpc", raw) ? id : null))) {
+          if (id === l.uid) continue;
+          const gd = await readCapped(l.db, guestPath(id, code), "guest", (raw) => checkGuest(raw, dish));
           if (!gd || gd.ended || dead || writer.current.guest) continue;
-          await writer.patch({ guest: d.id });
+          await writer.patch({ guest: id });
           stopQ();
-          follow(d.id);
+          follow(id);
           return;
         }
         if (!dead) next(null, null);
