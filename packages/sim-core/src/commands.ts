@@ -41,6 +41,7 @@ import { shiftCost } from "./systems/finance";
 import { findDecorItem, installed, isDecorSlot, wearOf } from "./decor";
 import { hireNeed, recruitmentFeeOf, starterLoanOffer } from "./bank";
 import { dailyInstalment } from "./systems/finance";
+import { emergencyOrder, setSpecial } from "./special";
 import type { Command, ContentPack, GameState, KitchenTicket, Phase, SimEvent, Staff, StaffRole, StepResult } from "./types";
 import { clamp, findDish, findIngredient, plateCost, foldLog, logEvent, monthOf, onFloor, round2, tallyOf, worksToday } from "./util";
 
@@ -642,6 +643,17 @@ const starterLoan: Handler<"STARTER_LOAN"> = (content, state) => {
   return ok({ ...state, cash: state.cash + amount, loan, starterLoan: true }, `The bank lent you ${pounds(amount)} for a first wage. Now hire a chef.`, "money");
 };
 
+// ── round 15: the day's special and the emergency order (special.ts) ──
+const setSpecialCmd: Handler<"SET_SPECIAL"> = (content, state, cmd) => {
+  const r = setSpecial(content, state, cmd.dishId, cmd.markup);
+  return typeof r === "string" ? reject(state, r) : ok(r.state, r.text, "info");
+};
+
+const emergencyOrderCmd: Handler<"EMERGENCY_ORDER"> = (content, state, cmd) => {
+  const r = emergencyOrder(content, state, cmd.ingredientId, cmd.qty, STOCK_OVERDRAFT_LIMIT);
+  return typeof r === "string" ? reject(state, r) : ok(r.state, r.text, "money");
+};
+
 const newGameCmd: Handler<"NEW_GAME"> = (_c, state) => reject(state, "Use newGame() to start a new game.");
 
 const HANDLERS: { [T in Command["type"]]: Handler<T> } = {
@@ -677,6 +689,8 @@ const HANDLERS: { [T in Command["type"]]: Handler<T> } = {
   BUY_DECOR: buyDecor,
   REFRESH_DECOR: refreshDecor,
   STARTER_LOAN: starterLoan,
+  SET_SPECIAL: setSpecialCmd,
+  EMERGENCY_ORDER: emergencyOrderCmd,
 };
 
 export function dispatch(content: ContentPack, state: GameState, cmd: Command): StepResult {

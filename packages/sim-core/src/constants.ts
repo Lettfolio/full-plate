@@ -470,3 +470,36 @@ export const DECOR_TIRED_DRAG_CAP = 3;
 export const DECOR_STYLE_MIN = 3;
 /** The fitters never close more tables than leave this many open. */
 export const DECOR_MIN_OPEN_TABLES = 3;
+
+// ── round 15: the day's special and the emergency order (special.ts; opt-in, nothing here runs without them) ──
+export const SPECIAL = {
+  /** A fresh special's order weight within its course (guests pick it this much more often; no extra guests). */
+  boost: 1.5,
+  /** …on its third day running. */
+  tiredBoost: 1.25,
+  /** Days in a row before the board is "tired" / "stale" (no boost and the regulars sigh). */
+  tiredFrom: 3,
+  staleFrom: 4,
+  /** Guests forgive a special priced up to this share over its suggested price (no order penalty for that part). */
+  leeway: 0.05,
+  /** The board's markups the UI offers (per cent over the menu price); SET_SPECIAL accepts 0..maxMarkup. */
+  markups: [0, 10] as readonly number[],
+  maxMarkup: 15,
+  /** A special plate takes this much longer to cook (the garnish, the explaining). */
+  prepMult: 1.25,
+  /** Popularity points: it sold out (with at least sellOutMin sold), it was slow (under slowShare of usual), it's stale. */
+  sellOutNudge: 0.5,
+  sellOutMin: 6,
+  slowNudge: -0.5,
+  slowShare: 0.6,
+  staleNudge: -0.5,
+  /** Recent ordinary open days averaged for "usual". */
+  usualDays: 7,
+} as const;
+
+export const EMERGENCY = {
+  /** Same-day delivery costs this much over the usual price (the van, the driver, the phone call). */
+  premium: 0.45,
+  /** Portions a day the cash-and-carry van can bring, all ingredients together. */
+  maxPortions: 120,
+} as const;

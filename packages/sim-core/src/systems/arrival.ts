@@ -23,17 +23,23 @@ import type { ContentPack, Customer, DishDef, GameState, MenuItem, SegmentDef, S
 import { clamp, districtOf, findDish, findSegment, isWeekend, monthOf, sigmoid, tallyOf } from "../util";
 import { multMod, type SystemResult } from "./system";
 import { decorEffects } from "../decor";
+import { activeSpecial, specialBoost, specialItem } from "../special";
 
-type Offered = { item: MenuItem; dish: DishDef };
+/** `boost` (round 15): today's special — its order weight multiplier (order.ts dishWeight); absent on every other dish. */
+type Offered = { item: MenuItem; dish: DishDef; boost?: number };
 
 /** Active menu items that are not 86'd today, joined with their content. */
 export function offeredDishes(content: ContentPack, state: GameState): Offered[] {
   const pulled = state.eightySixed ?? [];
   const out: Offered[] = [];
+  // Round 15: today's special carries its board price and boost (undefined without one: the loop below is unchanged).
+  const sp = activeSpecial(state);
   for (const item of state.menu) {
     if (!item.active || pulled.includes(item.dishId)) continue;
     const dish = findDish(content, item.dishId);
-    if (dish) out.push({ item, dish });
+    if (!dish) continue;
+    if (sp && item.dishId === sp.dishId) out.push({ item: specialItem(state, item), dish, boost: specialBoost(sp.streak) });
+    else out.push({ item, dish });
   }
   return out;
 }
