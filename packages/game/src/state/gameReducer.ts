@@ -362,7 +362,9 @@ function reduce(s: AppState, a: AppAction): AppState {
       // R15-D: the book only moves forward (an older fold, e.g. from a stale effect, changes nothing). The toast never
       // interrupts service and never replaces a toast already up.
       const m = s.meta.milestones;
-      if (!s.game || (m && m.day >= a.memo.day)) return s;
+      // Never mid-service: a fold that lands after the doors opened waits for the evening (the hook refolds then), so
+      // nothing re-renders or autosaves under the floor.
+      if (!s.game || s.game.phase === "service" || (m && m.day >= a.memo.day)) return s;
       const next = { ...s, meta: { ...s.meta, milestones: a.memo } };
       return a.toast && !s.toast && (s.game.phase === "evening" || s.game.phase === "event") ? withToast(next, a.toast, "good") : next;
     }

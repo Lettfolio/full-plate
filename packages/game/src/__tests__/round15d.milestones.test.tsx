@@ -137,7 +137,9 @@ describe("Round 15 D — the book of firsts", () => {
     const older = { ...memo, day: memo.day - 1 };
     expect(appReducer(a, { type: "milestonesMemo", memo: older }).meta.milestones).toBe(memo);
     const service = { ...s0, game: { ...g, phase: "service" as const } };
-    expect(appReducer(service, { type: "milestonesMemo", memo, toast: "x" }).toast).toBeNull();
+    const mid = appReducer(service, { type: "milestonesMemo", memo, toast: "x" });
+    expect(mid.toast).toBeNull();
+    expect(mid.meta.milestones).toBeUndefined(); // a fold landing mid-service waits for the evening
     const busy = { ...evening, toast: { id: 1, text: "Refused", tone: "bad" as const } };
     expect(appReducer(busy, { type: "milestonesMemo", memo, toast: "x" }).toast?.text).toBe("Refused");
     // friends notes: only into a started book, never in a challenge

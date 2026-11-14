@@ -2784,7 +2784,9 @@ Reasons to play day 40. Game-side only: no file under sim-* or handson changed (
 read, earned ids → [day, one line], the book's own totals (guests, takings, open nights, her hands-on plates, plates per
 dish), the two running streaks, the records as `[day, value, extra?]`, and each finished year's numbers. App's
 `useMilestonesMemo` (`lib/milestonesHook.ts`, main) imports `lib/milestones` after a day ends (owner games only; not a
-challenge, not service) and dispatches `milestonesMemo`; the reducer refuses an older memo. A book key is in the
+challenge, not service) and dispatches `milestonesMemo`; the reducer refuses an older memo, and refuses any memo while
+service runs (a fold that resolved after the doors opened re-rendered and autosaved under the floor: the probe caught
+the save mark covering the speed controls at 1024×768 Bigger; the hook folds again in the evening). A book key is in the
 autosave key, so a new page is saved at once (a reload on the same evening doesn't toast again — playtest).
 
 - **Old saves** back-fill from the history they still have; totals start from `game.stats` minus what that history
@@ -2814,6 +2816,17 @@ lazy milestones chunk (already in `DAY` prefetch). The reviewer wires it.
   same book, back-fill of a trimmed history, a 420-day game's year 1, save round trip and a damaged book dropped with a
   repair note, reducer forward-only/toast rules/friends note/challenge refusal/autosave key, honest next-up and hint,
   rewards gating and default brands, the entry and the Evening line, sealed pages, every corpus save back-fills.
+
+- Probe (plain dist, ten runs): `clipped` and `notAtTop` 0 everywhere; every count as master except `underBar` on the
+  evening — 1280×800 Normal 49 → 50 ("Open the book" sits under the dock at capture) and 768×1024 Normal 22 → 21 (the
+  slot moves "Hire →" out from under it); baseline set to those two. Checked per screen against a probe of master's dist.
+- Type audit Normal and Bigger: 129 screens each, 0 text < 13 px, 0 errors, within baseline.
+- Playtest (`scratchpad/r15d/playtest-d.mjs`, built dist, 390×844 touch and 1024×768 touch, 40 checks, 0 page errors):
+  an old save back-fills and the entry/book open; the brand kit offers only earned designs (Heart, after "The whole
+  story") and says the rest come from the book; the postcard's Gold edge appears once Rave night is earned; a day ends
+  with the Evening line; day 365's evening shows one toast "In the book: One year in", the year card and Year 1 in review;
+  a reload on that evening shows no second toast; a day-430 save says "before the book began" and its Year 1 review says
+  where its numbers start; reduced motion with Animations and Sound off; storage blocked loads the title.
 
 ### Left out
 - Decor items as rewards: decor is bought through the sim (a free item would be a sim change).
