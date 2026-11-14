@@ -13,7 +13,7 @@ export const REWARDS: readonly Reward[] = [
   { kind: "motif", value: "trophy", label: "Trophy (logo picture)", milestone: "night_500" },
   { kind: "motif", value: "heart", label: "Heart (logo picture)", milestone: "regular_story" },
   { kind: "motif", value: "crown", label: "Crown (logo picture)", milestone: "fork" },
-  { kind: "uniform", value: "bistro", label: "Bistro uniform: white shirt, long apron", milestone: "full_team" },
+  { kind: "uniform", value: "bistro", label: "Bistro uniform: waistcoat and long apron", milestone: "full_team" },
   { kind: "frame", value: "gold", label: "Gold edge for postcards", milestone: "rave_night" },
 ];
 

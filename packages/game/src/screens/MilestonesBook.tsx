@@ -123,7 +123,7 @@ export function MilestonesBook({ game, meta, onClose }: { game: GameState; meta:
   return (
     <Dialog title="Book of firsts" kicker={game.restaurantName} stamp={<Icon name="trophy" size={28} />} onClose={onClose} wide className="msbook">
       <div className="msbook__body">
-        <p className="msbook__count"><b>{book.earned} of {book.total}</b> in the book.{" "}
+        <p className="msbook__count" tabIndex={-1} data-autofocus><b>{book.earned} of {book.total}</b> in the book.{" "}
           <span className="small muted">Some pages stay sealed until you get there. A few unlock a design for your brand or postcard — nothing that changes how the game plays.</span>
         </p>
         {before && <p className="small muted" data-testid="ms-before">This game is older than the book: what happened before day {meta.milestones!.from + 1} is marked "before the book began".</p>}

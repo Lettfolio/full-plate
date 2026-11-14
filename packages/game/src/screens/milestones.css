@@ -43,7 +43,8 @@
 .msrecord dt { font-size: var(--fs-xs); font-weight: 800; color: var(--ink-soft); }
 .msrecord dd { margin: 2px 0 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .msyears { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.msyears .btn { display: inline-flex; align-items: center; gap: 6px; }
+.msyears .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.msbook__count:focus { outline: none; }
 .msbook__buttons { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
 
 /* the year in review */
@@ -57,3 +58,6 @@
   .mscard__btn, .msyear .btn { width: 100%; }
   .msrecords { grid-template-columns: 1fr; }
 }
+
+/* a long book scrolls inside its sheet (a centred modal taller than the screen would lose its top) */
+.modal.msbook { max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; }
