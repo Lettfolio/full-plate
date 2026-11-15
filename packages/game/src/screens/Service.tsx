@@ -221,8 +221,10 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
   // Round 15 (B): "Not now" on a call prompt holds for the rest of tonight (UI memory, by day).
   const [notNow, setNotNow] = useState<{ day: number; keys: ReadonlySet<string> }>({ day: game.day, keys: new Set() });
   const waved = notNow.day === game.day ? notNow.keys : new Set<string>();
-  const prompt = watch ? null : callPrompt(game, speed, liveIncidents.length > 0, waved);
-  const marks = watch ? undefined : callMarks(game);
+  // Round 15 review: no calls in a daily challenge (it scores the plain game; the reducer drops a hand-sent one too)
+  const noCalls = !!watch || !!app.meta.challenge || app.meta.mode === "career";
+  const prompt = noCalls ? null : callPrompt(game, speed, liveIncidents.length > 0, waved);
+  const marks = noCalls ? undefined : callMarks(game);
   const live = useRef({ game, speed, selected, hoverTable, runTicks, highlight, playerLook, phone, marks });
   const notifyRef = useRef(notify);
   notifyRef.current = notify;
@@ -517,7 +519,7 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
           </div>
         )}
         {/* R15-B: on a phone the calls panel comes first in the sheet (its prompt is in the peek) */}
-        {phone && !watch && <CallsPanel game={game} send={send} />}
+        {phone && !noCalls && <CallsPanel game={game} send={send} />}
 
         <div className="card" style={{ padding: 14 }}>
           <div className="clock">
@@ -559,7 +561,7 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
         </div>
         <div className="livesum__till">Takings so far <MoneyText pence={t.revenue ?? 0} whole countUp="change" /></div>
         {/* R15-B: beside the floor on a tablet or desktop */}
-        {!phone && !watch && <CallsPanel game={game} send={send} />}
+        {!phone && !noCalls && <CallsPanel game={game} send={send} />}
         {!watch && onJumpIn && (
           <div className="card jumpin">
             <div className="row">
@@ -572,7 +574,7 @@ export function Service({ game, app, send, runTicks, notify, watch, onJumpIn, on
               <button className="btn btn--sm" onClick={() => onJumpIn("server")}>On the floor</button>
               <button className="btn btn--sm" onClick={() => onJumpIn("bar")}>Behind the bar</button>
             </div>
-            {/* R15-B */}<div className="xs muted jumpin__calls">Manager's calls wait while you're on a station; anything running (a pushed kitchen, someone on the way in) carries on.</div>
+            {/* R15-B */}{!noCalls && <div className="xs muted jumpin__calls">Manager's calls wait while you're on a station; anything running (a pushed kitchen, someone on the way in) carries on.</div>}
           </div>
         )}
         <GoalsCard goals={game.goals} justDone={app.goalsJustDone} collapsible quiet={goalsQuiet(game.day, game.goals)} />

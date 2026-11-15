@@ -58,7 +58,7 @@ export function RestaurantTab({ game, send, meta, onBrand }: Props) {
       {/* Round 12 (E): the chef across the road and the Regulars book. */}
       <div className="voices-row"><RivalCard game={game} memo={meta?.voices} /><RegularsCard game={game} memo={meta?.voices} /></div>
       {/* R15-D */}{meta && <Suspense fallback={null}><MilestonesCard game={game} meta={meta} /></Suspense>}
-      <Suspense fallback={null}><VisitShareCard game={game} brand={meta?.brand} /></Suspense>
+      <Suspense fallback={null}><VisitShareCard game={game} brand={meta?.brand} milestones={meta?.milestones && !meta.challenge ? Object.keys(meta.milestones.got).length : undefined} /></Suspense>
     </div>
   );
 }

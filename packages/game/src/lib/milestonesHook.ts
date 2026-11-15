@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { GameState } from "@full-plate/sim-core";
 import type { MilestonesMemo, PathMeta } from "../state/paths";
+import { prefsStorage } from "./storage";
 
 /**
  * Round 15 (D): after each day ends (an owner's game, not a daily challenge, never during service), the lazy book
@@ -27,15 +28,46 @@ export function useMilestonesMemo(
   }, [last, have]); // eslint-disable-line react-hooks/exhaustive-deps
   const noteRef = useRef(note);
   noteRef.current = note;
+  // Review (D × E): a moment noted with no owner game open (a co-op guest comes in from the title screen) waits in
+  // storage for the next owner game whose book has started; one with a game open is noted at once.
+  const ready = on && !!meta.milestones;
+  useEffect(() => {
+    if (!ready) return;
+    for (const id of takePending()) noteRef.current(id);
+  }, [ready]);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const h = (e: Event) => { const id = (e as CustomEvent<unknown>).detail; if (id === "friends_share" || id === "friends_coop") noteRef.current(id); };
+    const h = (e: Event) => { const id = (e as CustomEvent<unknown>).detail; if (id === "friends_share" || id === "friends_coop") { noteRef.current(id); takePending(); } };
     window.addEventListener(NOTE_EVENT, h);
     return () => window.removeEventListener(NOTE_EVENT, h);
   }, []);
 }
 
 const NOTE_EVENT = "fp:milestone";
+const PENDING_KEY = "full-plate:msPending";
+type FriendId = "friends_share" | "friends_coop";
+
+/** Review: the friends moments still waiting for a game (at most the two ids; anything else in storage is ignored). */
+function takePending(): FriendId[] {
+  try {
+    const st = prefsStorage();
+    const raw = st.getItem(PENDING_KEY);
+    if (raw === null) return [];
+    st.removeItem(PENDING_KEY);
+    const v: unknown = JSON.parse(raw);
+    return Array.isArray(v) ? (["friends_share", "friends_coop"] as const).filter((id) => v.includes(id)) : [];
+  } catch { return []; }
+}
+function putPending(id: FriendId): void {
+  try {
+    const st = prefsStorage();
+    let have: unknown = [];
+    try { have = JSON.parse(st.getItem(PENDING_KEY) ?? "[]"); } catch { /* corrupt: start again */ }
+    const list = Array.isArray(have) ? have.filter((x): x is FriendId => x === "friends_share" || x === "friends_coop") : [];
+    if (!list.includes(id)) list.push(id);
+    st.setItem(PENDING_KEY, JSON.stringify(list));
+  } catch { /* storage blocked or full: the moment is only noted if a game is open */ }
+}
 
 /**
  * Round 15 (D): the two friends milestones have nothing in the save to be worked out from, so the friends screens
@@ -44,5 +76,7 @@ const NOTE_EVENT = "fp:milestone";
  * game whose book hasn't started.
  */
 export function noteFriendMoment(kind: "share" | "coop"): void {
-  try { window.dispatchEvent(new CustomEvent(NOTE_EVENT, { detail: kind === "share" ? "friends_share" : "friends_coop" })); } catch { /* no window */ }
+  const id: FriendId = kind === "share" ? "friends_share" : "friends_coop";
+  putPending(id); // cleared again by an open game's listener
+  try { window.dispatchEvent(new CustomEvent(NOTE_EVENT, { detail: id })); } catch { /* no window */ }
 }

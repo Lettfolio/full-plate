@@ -70,8 +70,8 @@ try {
   await b.getByLabel("Friend's code").waitFor();
   await shot(b, "visitor-code-form");
   await b.getByLabel("Friend's code").fill(shareCode.toLowerCase());
-  await b.getByLabel(/Your nickname/).fill("Bob<b>!!");
-  check((await b.getByLabel(/Your nickname/).inputValue()) === "Bobb", "nickname filtered while typing");
+  await b.getByLabel(/Your nickname/).selectOption("Bob");
+  check((await b.getByLabel(/Your nickname/).inputValue()) === "Bob", "nickname picked from the fixed list (Round 15 review: no typing)");
   await b.getByRole("button", { name: "Go" }).click();
   await b.locator(".visit").waitFor();
   await b.waitForTimeout(700);
@@ -119,7 +119,7 @@ try {
   // what she CAN do: one review of her own, under her own id (nicknames are free: she calls herself Bobb)
   await m.getByRole("button", { name: /Visit a friend/ }).click();
   await m.getByLabel("Friend's code").fill(shareCode);
-  await m.getByLabel(/Your nickname/).fill("Bobb");
+  await m.getByLabel(/Your nickname/).selectOption("Bob");
   await m.getByRole("button", { name: "Go" }).click();
   await m.locator(".visit").waitFor();
   check((await m.locator(".visit__head h2").innerText()).includes(String(orig.name)), "Mallory's visit shows Alice's own restaurant name");
@@ -163,7 +163,7 @@ try {
   await b.getByRole("button", { name: /Back/ }).click(); await b.waitForTimeout(300);
 
   log("5. co-op: invite");
-  await a.locator(".visitcard").getByLabel("Your nickname").fill("Alice");
+  await a.locator(".visitcard").getByLabel("Your nickname").selectOption("Alice");
   await a.getByRole("button", { name: "Invite a friend" }).click();
   await a.locator(".coopdock .visitcode").waitFor();
   const coopCode = (await a.locator(".coopdock .visitcode").innerText()).trim();
@@ -176,7 +176,7 @@ try {
   await b.locator(".coopguest").waitFor();
   await b.waitForTimeout(600);
   await shot(b, "guest-plan");
-  check(await until(async () => /with Bobb/.test(await a.locator(".coopdock").innerText())), "host sees the guest's nickname");
+  check(await until(async () => /with Bob/.test(await a.locator(".coopdock").innerText())), "host sees the guest's nickname");
   check(/with Alice/.test(await b.locator(".coopguest__head").innerText()), "guest sees the host's nickname");
   await until(async () => /link \d+ ms/.test(await a.locator(".coopdock").innerText()));
   await shot(a, "host-dock-joined");
@@ -191,11 +191,11 @@ try {
   await attempt("write a plan as the guest", "set", guestKey, { ...store.docs.get(guestKey), plan: { n: 99, day: 0, menu: [], on: [] } });
   await m.getByRole("button", { name: /Visit a friend/ }).click();
   await m.getByLabel("Friend's code").fill(coopCode);
-  await m.getByLabel(/Your nickname/).fill("Bobb");
+  await m.getByLabel(/Your nickname/).selectOption("Bob");
   await m.getByRole("button", { name: "Go" }).click();
   check(await until(async () => /already joined/.test(await m.locator(".visitfriend").innerText())), "Mallory's join is refused: someone else has already joined");
   await shot(m, "attacker-coop-taken");
-  check(/with Bobb/.test(await a.locator(".coopdock").innerText()), "the host still has Bob");
+  check(/with Bob/.test(await a.locator(".coopdock").innerText()), "the host still has Bob");
   log(`  refused writes so far: ${store.stats.refused}`);
 
   log("7. co-op: plan");

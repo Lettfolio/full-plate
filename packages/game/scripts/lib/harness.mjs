@@ -368,6 +368,18 @@ export async function walkScreens(page, { url, text, shot, log, handsOnWait = 30
     await page.getByRole("button", { name: "Back" }).first().click(); await page.waitForTimeout(400);
     await page.getByRole("button", { name: /Visit a friend/ }).click(); await page.waitForTimeout(600); await shot("73-visit-friend");
   });
+  // Round 15 review: the Round 15 screens — today's special picked (A's chips in C's morning strip), the rush panel and
+  // the stock warning, the book of firsts (D). The calls card (B) is on 20/21-service; the practice card (F) on
+  // 60-my-shift; the friends' board (E) needs the artifact db, so it never shows on this walk (it is hidden without).
+  await step("round15", async () => {
+    await boot({ owner: "owner-rush" }); await cont();
+    const pick = page.getByRole("radiogroup", { name: "Today's special" }).getByRole("radio").first();
+    if (await pick.count()) { await pick.click(); await page.waitForTimeout(400); await shot("80-today-special", { scrolled: true }); }
+    await tab(/^Stock/); await shot("81-stock-rush");
+    await tab(/^Restaurant/); await page.waitForTimeout(400);
+    const book = page.getByRole("button", { name: "Open the book" }).first();
+    if (await book.count()) { await book.scrollIntoViewIfNeeded(); await book.click(); await page.waitForTimeout(700); await shot("82-book", { scrolled: true }); await esc(); }
+  });
 }
 
 /**

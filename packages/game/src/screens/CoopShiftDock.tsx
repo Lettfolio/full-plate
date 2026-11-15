@@ -20,6 +20,7 @@ import { getRoom } from "../lib/coop/room";
 import { endHosting, hostResume, RttMeter, watchGuest, type DocWriter } from "../lib/coop/session";
 import { dishName, known } from "../lib/visit";
 import { gameKey, link, showCode } from "../state/share";
+import { noteFriendMoment } from "../lib/milestonesHook";
 import { EmoteBar, EmoteHeard } from "./CoopShiftParts";
 import type { HostLiveApi } from "./CoopLive";
 import "./visit.css";
@@ -218,6 +219,14 @@ function HostDock({ game, send, flag, live: liveApi }: Props & { flag: HostFlag 
     sent.current = key;
     void writer.patch(patch);
   }, [writer, mine, stage, board, evening]);
+
+  // Review (D × E): a co-op day that reaches the evening with the friend still here earns "Two in the kitchen"
+  const notedDay = useRef(-1);
+  useEffect(() => {
+    if (stage !== "evening" || !present || !mine || notedDay.current === game.day) return;
+    notedDay.current = game.day;
+    noteFriendMoment("coop");
+  }, [stage, present, mine, game.day]);
 
   // the session ends itself after two hours
   useEffect(() => {

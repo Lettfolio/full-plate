@@ -16,6 +16,7 @@ import { getRoom } from "../lib/coop/room";
 import { dishName, known, ROLE_WORD } from "../lib/visit";
 import type { SDb } from "../state/share";
 import { EmoteBar, EmoteHeard } from "./CoopShiftParts";
+import { noteFriendMoment } from "../lib/milestonesHook";
 import "./visit.css";
 
 // Round 13 (F): the live shift's guest half, its own chunk
@@ -81,6 +82,11 @@ export function CoopShiftGuest({ db, uid, hostId, code, first, writer, onExit }:
   }, [host?.board, draft]);
 
   const over = !host || host.stage === "ended" || expired(host);
+  // Review (D × E): the guest's side of "Two in the kitchen" — the friend's day reached its evening with her in it
+  // (noted once a session; it waits for her next owner game, lib/milestonesHook.ts)
+  const noted = useRef(false);
+  const atEvening = !over && host?.stage === "evening";
+  useEffect(() => { if (atEvening && !noted.current) { noted.current = true; noteFriendMoment("coop"); } }, [atEvening]);
   const who = host?.nick ?? "Your friend";
   const board = host?.board;
   const answer = host?.answer && sentN && host.answer.n === sentN ? host.answer : null;

@@ -15,6 +15,9 @@ import {
 } from "./pathEngine";
 import { commisStation, type HandsOnResult, type ShiftSummary, type StationPlan } from "@full-plate/handson";
 
+/** Round 15 review: commands refused in a daily challenge and a career (see the "command" case). */
+const OWNER_ONLY: ReadonlySet<string> = new Set(["SET_SPECIAL", "EMERGENCY_ORDER", "MANAGER_CALL"]);
+
 export type ToastTone = "bad" | "good" | "info";
 /** Round 13 (A): `link` adds a button to the toast — "animations" opens Settings at the Animations switch. */
 export interface ToastMsg { id: number; text: string; tone: ToastTone; link?: ToastLink }
@@ -318,6 +321,10 @@ function reduce(s: AppState, a: AppAction): AppState {
       if (!s.game) return s;
       // Round 11 (G14): the owner's own skills come from a career handover (pathEngine), never from a screen.
       if ((a.cmd as { type?: unknown } | undefined)?.type === "SET_OWNER_PROFILE") return s;
+      // Round 15 review: the day's special, the emergency van and the manager's calls are the owner's own game. A
+      // daily challenge scores the plain game (its ceiling and the friends' board assume none of them) and a career
+      // shift isn't hers to run, so a hand-sent one is dropped here as well as hidden on screen.
+      if ((s.meta.challenge || s.meta.mode === "career") && OWNER_ONLY.has((a.cmd as { type?: unknown }).type as string)) return s;
       const before = s.game;
       const r = ownerApply(pack, before, s.meta, a.cmd);
       const res = { state: r.state, events: r.events };

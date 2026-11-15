@@ -159,23 +159,24 @@ describe("S14-2 (S-db-2): reviews — no flooding, no spoofing, no pushing real 
     expect((await db.doc(visitsPath("u_carol")).get()).exists).toBe(true);
   });
   it("the owner can hide a visitor on this device; nothing is deleted", async () => {
+    const W = ".visitors__who b"; // R15 review: the nickname picker lists the same names as <option>s
     const db = RuleDb.create("u_alice");
     const g = planningGame();
     const code = await share({ db, uid: "u_alice" }, g);
-    await leaveReview({ db: db.as("u_mallory"), uid: "u_mallory" }, code, { stars: 1, picks: [], nick: "Mal" });
+    await leaveReview({ db: db.as("u_mallory"), uid: "u_mallory" }, code, { stars: 1, picks: [], nick: "Omar" }); // R15 review: nicknames come from the fixed list
     await leaveReview({ db: db.as("u_carol"), uid: "u_carol" }, code, { stars: 5, picks: ["food"], nick: "Carol" });
     setLinkForTests(async () => ({ db, uid: "u_alice" }));
     render(<VisitShareCard game={g} />);
-    expect(await screen.findByText("Mal")).toBeTruthy();
-    await act(async () => { screen.getByRole("button", { name: /Hide Mal's review/ }).click(); });
-    expect(screen.queryByText("Mal")).toBeNull();
-    expect(screen.getByText("Carol")).toBeTruthy();
+    expect(await screen.findByText("Omar", { selector: W })).toBeTruthy();
+    await act(async () => { screen.getByRole("button", { name: /Hide Omar's review/ }).click(); });
+    expect(screen.queryByText("Omar", { selector: W })).toBeNull();
+    expect(screen.getByText("Carol", { selector: W })).toBeTruthy();
     expect(screen.getByText(/1 hidden on this device/)).toBeTruthy();
     expect((await db.doc(visitsPath("u_mallory")).get()).exists).toBe(true);
     cleanup();
     render(<VisitShareCard game={g} />); // still hidden after a reload
-    expect(await screen.findByText("Carol")).toBeTruthy();
-    expect(screen.queryByText("Mal")).toBeNull();
+    expect(await screen.findByText("Carol", { selector: W })).toBeTruthy();
+    expect(screen.queryByText("Omar", { selector: W })).toBeNull();
   });
 });
 

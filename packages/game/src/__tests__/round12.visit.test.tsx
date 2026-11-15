@@ -51,14 +51,19 @@ describe("codes and names", () => {
     expect(parseCode("ABCDE-1234O")).toBeNull(); // 1 and O are not in the alphabet
     expect(parseCode("ABCDE")).toBeNull();
   });
-  it("nicknames are letters, digits and spaces, at most 16", () => {
-    expect(cleanNick("  Sam <script>!!  ")).toBe("Sam script");
-    expect(cleanNick("‮evil‬ name")).toBe("evil name");
-    expect(cleanNick("a".repeat(40))).toHaveLength(16);
-    expect(cleanNick("Zoë 2")).toBe("Zoë 2");
+  // Round 15 review: nicknames are chosen from a fixed list (state/share.ts NICKS), never typed; anything else reads "".
+  it("nicknames come from the fixed list only (Round 15 review: was letters, digits and spaces, at most 16)", () => {
+    expect(cleanNick("  Sam  ")).toBe("Sam");
+    expect(cleanNick("Zoë")).toBe("Zoë");
+    expect(cleanNick("  Sam <script>!!  ")).toBe("");
+    expect(cleanNick("‮evil‬ name")).toBe("");
+    expect(cleanNick("call 07700900123")).toBe("");
+    expect(cleanNick("a".repeat(40))).toBe("");
+    expect(cleanNick("Zoë 2")).toBe("");
     expect(cleanNick("🍕🍕")).toBe("");
     expect(cleanNick(42)).toBe("");
-    expect(nickInput("Al ex!")).toBe("Al ex");
+    expect(nickInput("Al ex!")).toBe("");
+    expect(nickInput("Al")).toBe("Al");
   });
 });
 
@@ -139,7 +144,7 @@ describe("sharing and visiting over the db", () => {
     const seen: VisitReview[][] = [];
     const stop = watchReviews(owner, code, (r) => seen.push(r));
     const day = Date.UTC(2026, 10, 10, 12);
-    expect(await leaveReview(visitor, code, { stars: 4, picks: ["food", "room", "food", "made-up", "staff", "fast"], nick: "Sam!!" }, day)).toBe("sent");
+    expect(await leaveReview(visitor, code, { stars: 4, picks: ["food", "room", "food", "made-up", "staff", "fast"], nick: "Sam" }, day)).toBe("sent"); // R15 review: a typed nickname can't be sent any more
     expect(await leaveReview(visitor, code, { stars: 1, picks: [], nick: "Sam" }, day + 3600_000)).toBe("already");
     expect(await leaveReview(visitor, code, { stars: 0, picks: [], nick: "Sam" }, day + 86_400_000)).toBe("bad");
     expect(await leaveReview(owner, code, { stars: 5, picks: [], nick: "Me", mine: true }, day)).toBe("own");
@@ -180,7 +185,7 @@ describe("sharing and visiting over the db", () => {
     expect(far.map((r) => [r.id, r.date])).toEqual([["u_x", "2026-11-11"]]);
     expect(listReviews(docs.slice(0, 3), code, "u_owner", ["u_v01"]).map((r) => r.id)).toEqual(["u_v02", "u_v00"]);
     expect(checkReview("x", { stars: 99, picks: ["<img onerror>", "food"], nick: "<b>Bad</b> words here and more", text: "free text is ignored", at: 1e14 }))
-      .toEqual({ id: "x", stars: 5, picks: ["food"], nick: "bBadb words here", date: "" });
+      .toEqual({ id: "x", stars: 5, picks: ["food"], nick: "", date: "" }); // R15 review: not from the list → ""
   });
 });
 
@@ -220,7 +225,7 @@ describe("the co-op day", () => {
   });
   it("both documents are coerced on read: emotes from the list, no free text, ids checked", () => {
     const h = checkHost({ ...hostDoc({ nick: "Al<script>", createdAt: 1 }), emote: { id: "rude", n: 3 }, board: { day: 2, restaurant: "X", menu: [{ dishId: "zzz" }], staff: [{ id: "bad id!", role: "chef" }, { id: "s1", role: "chef", name: "Bo", on: true }] } }, known.dish)!;
-    expect(h.nick).toBe("Alscript");
+    expect(h.nick).toBe("Your friend"); // R15 review: a nickname not from the fixed list reads as the fallback
     expect(h.emote).toBeNull();
     expect(h.expiresAt).toBe(1 + SESSION_MS);
     expect(h.board!.menu).toEqual([]);

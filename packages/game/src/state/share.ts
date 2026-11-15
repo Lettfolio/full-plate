@@ -122,14 +122,29 @@ export const showCode = (c: string): string => `${c.slice(0, 5)}-${c.slice(5)}`;
 
 // ── names ──
 export const NICK_MAX = 16;
-/** A nickname: letters, digits and single spaces only, at most 16 characters (whole code points). */
+/**
+ * Round 15 review (High): a nickname is CHOSEN from this fixed list, never typed. It is the one name another player
+ * sees (visit reviews, the co-op day, the friends' board — which everyone who can open the game reads), and a
+ * typed one was free text between players (16 letters and digits are enough for a phone number or a message).
+ * Short, ordinary first names; a reader shows anything else as "" (each screen has its own fallback, "Your friend").
+ */
+export const NICKS: readonly string[] = [
+  "Abi", "Ade", "Aiden", "Aisha", "Al", "Ali", "Alice", "Amir", "Ana", "Anya", "Arlo", "Ava", "Ayo", "Bea", "Ben",
+  "Bob", "Cal", "Cara", "Carol", "Cat", "Chen", "Cleo", "Dan", "Dev", "Eli", "Ella", "Emi", "Ezra", "Finn", "Freya",
+  "Gus", "Hana", "Harry", "Ida", "Isla", "Ivy", "Jack", "Jade", "Jai", "Jas", "Jo", "Kai", "Kemi", "Kit", "Lara",
+  "Leo", "Lily", "Luca", "Lulu", "Maya", "Mia", "Milo", "Nell", "Nia", "Noah", "Noor", "Ola", "Olly", "Omar", "Oscar",
+  "Pip", "Priya", "Raff", "Ravi", "Remi", "Rhys", "Rosa", "Ruby", "Sam", "Sana", "Seb", "Suki", "Tam", "Theo", "Tom",
+  "Uma", "Vic", "Viv", "Wren", "Yara", "Yusuf", "Zac", "Zara", "Zoë",
+];
+const NICK_SET = new Set(NICKS);
+/** A nickname from the fixed list, or "" (anything else — typed text, markup, an old free-text nickname). */
 export function cleanNick(v: unknown): string {
   if (typeof v !== "string") return "";
-  const t = cleanName(v, 64).replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
-  return Array.from(t).slice(0, NICK_MAX).join("").trim();
+  const t = v.normalize("NFC").trim();
+  return NICK_SET.has(t) ? t : "";
 }
-/** While typing: drop anything but letters, digits and spaces; the 16-character cap (trimmed on use). */
-export const nickInput = (v: string): string => Array.from(v.replace(/[^\p{L}\p{N} ]/gu, "")).slice(0, NICK_MAX).join("");
+/** Kept for old callers: a choice from the list, or "" (there is no typing any more). */
+export const nickInput = (v: string): string => cleanNick(v);
 /** A restaurant or staff name from someone else's snapshot: unsafe characters stripped, short. */
 export const cleanLabel = (v: unknown, max = 40): string => (typeof v === "string" ? cleanName(v, max).trim() : "");
 
@@ -205,8 +220,11 @@ export function buildSnapshot(game: GameState, now = Date.now(), brand?: Record<
     ...(typeof milestones === "number" && Number.isFinite(milestones) ? { milestones: Math.max(0, Math.min(MAX_MILESTONES, Math.round(milestones))) } : {}),
   };
 }
-/** Round 15 (E): the most milestones a snapshot may claim (D's book has far fewer). */
-export const MAX_MILESTONES = 999;
+/**
+ * Round 15 (E): the most milestones a snapshot may claim. Review: D's book has 47 (`MILESTONES.length` in
+ * lib/milestones.ts — a test keeps the two equal; this module doesn't import the book's chunk).
+ */
+export const MAX_MILESTONES = 47;
 
 /** The newest reviews the sim wrote, from the last three nights' results. */
 function recentReviews(game: GameState): ShareSnapshot["reviews"] {
@@ -271,7 +289,8 @@ export function checkSnapshot(raw: unknown, known: Known): ShareSnapshot | null 
     })),
     ...(Object.keys(brand).length ? { brand } : {}),
     // Round 15 (E): a whole number in range or nothing (a string, a fraction, a negative or a huge count is dropped)
-    ...(typeof o.milestones === "number" && Number.isInteger(o.milestones) && o.milestones >= 0 && o.milestones <= MAX_MILESTONES ? { milestones: o.milestones } : {}),
+    // Review: the count is self-reported, so a whole number above the book's size is clamped to it (0 … MAX_MILESTONES).
+    ...(typeof o.milestones === "number" && Number.isInteger(o.milestones) && o.milestones >= 0 ? { milestones: Math.min(o.milestones, MAX_MILESTONES) } : {}),
   };
   return snap;
 }

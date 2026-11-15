@@ -59,7 +59,7 @@ async function inviteAndJoin(a, b, { phone = false } = {}) {
   await boot(a, readFileSync(join(SAVES, "owner-planning.json"), "utf8"), phone ? "" : "?autopilot=0.6");
   await a.getByRole("button", { name: /^Continue/ }).first().click(); await a.waitForTimeout(800);
   await a.getByRole("tab", { name: /^Restaurant/ }).click();
-  await a.locator(".visitcard").getByLabel("Your nickname").fill("Alice");
+  await a.locator(".visitcard").getByLabel("Your nickname").selectOption("Alice");
   await a.getByRole("button", { name: "Invite a friend" }).click();
   // a phone folds the panel: the code is in it, so open it once
   const pill = a.locator(".coopdock__pill");
@@ -70,7 +70,7 @@ async function inviteAndJoin(a, b, { phone = false } = {}) {
   await boot(b, null, phone ? "" : "?autopilot=0.6");
   await b.getByRole("button", { name: /Visit a friend/ }).click();
   await b.getByLabel("Friend's code").fill(code);
-  await b.getByLabel(/Your nickname/).fill("Bob");
+  await b.getByLabel(/Your nickname/).selectOption("Bob");
   await b.getByRole("button", { name: "Go" }).click();
   await b.locator(".coopguest").waitFor();
   check(await until(async () => /Bob/.test(await text(a, ".coopdock"))), "host sees Bob");

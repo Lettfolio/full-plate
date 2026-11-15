@@ -11,6 +11,7 @@
  *   stars           Stars path, planning (Stars tab)
  *   gameover        bust
  *   win             an ending (Stars dynasty)
+ *   owner-rush      (Round 15 review) owner-planning with half the larder gone: the stock warning, the rush panel
  */
 import { it } from "vitest";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -59,6 +60,9 @@ it("writes the audit saves", () => {
   write("owner-planning", g, base.meta);
 
   write("owner-evening", eve, base.meta);
+  // Round 15 review: the same morning with half the larder gone (the Today card's stock warning and A's "Need it
+  // tonight?" rush panel on the Stock tab show).
+  write("owner-rush", { ...g, stock: g.stock.filter((_, i) => i % 2 === 1) }, base.meta);
 
   // Day 365: an evening with the fork card up.
   const forkDay: GameState = { ...eve, day: FORK_DAY, reputation: { ...eve.reputation, popularity: Math.max(70, eve.reputation.popularity) } };

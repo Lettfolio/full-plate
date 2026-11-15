@@ -21,3 +21,7 @@
 .special__pick:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .special__why { margin: 0; }
 .special__why--warn { color: var(--amber-deep); }
+/* Round 15 review: D's "next in the book" row — quiet, under the day's call. */
+.today__hint { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding-top: 8px; border-top: 1px solid var(--line); color: var(--ink-soft); }
+.today__hint:first-child { border-top: 0; padding-top: 0; }
+.today__hint > svg { flex: none; margin-top: 2px; }

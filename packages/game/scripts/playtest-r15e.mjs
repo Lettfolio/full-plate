@@ -84,7 +84,7 @@ try {
     check(/1 score left out/.test(await board.innerText()), "the left-out count says so");
     await board.scrollIntoViewIfNeeded();
     await shot(a, vp, "board-before-join");
-    await board.getByLabel(/Your nickname/).fill("Alice");
+    await board.getByLabel(/Your nickname/).selectOption("Alice");
     await board.getByRole("button", { name: "Join the board" }).click();
     check(await until(async () => /Alice \(you\)/.test(await board.innerText())), "Alice joins and her best goes up");
     check(store.docs.get("fpb/u_alice")?.d?.[TODAY]?.s === 2100, "her row in the db is her own best");
@@ -158,14 +158,14 @@ try {
       await boot(h, { save: ownerSave });
       await h.getByRole("button", { name: /^Continue/ }).first().click(); await h.waitForTimeout(800);
       await h.getByRole("tab", { name: /^Restaurant/ }).click();
-      await h.locator(".visitcard").getByLabel("Your nickname").fill("Alice");
+      await h.locator(".visitcard").getByLabel("Your nickname").selectOption("Alice");
       await h.getByRole("button", { name: "Invite a friend" }).click();
       await h.locator(".coopdock .visitcode").waitFor();
       const code = (await h.locator(".coopdock .visitcode").innerText()).trim();
       await boot(g);
       await g.getByRole("button", { name: /Visit a friend/ }).click();
       await g.getByLabel("Friend's code").fill(code);
-      await g.getByLabel(/Your nickname/).fill("Bob");
+      await g.getByLabel(/Your nickname/).selectOption("Bob");
       await g.getByRole("button", { name: "Go" }).click();
       await g.locator(".coopguest").waitFor();
       check(await until(async () => /with Bob/.test(await h.locator(".coopdock").innerText())), "the host sees Bob");

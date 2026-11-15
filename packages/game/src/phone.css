@@ -364,6 +364,12 @@
   html .callrow { flex-wrap: wrap; }
   html .callrow__go { flex: 1 1 100%; max-width: none; min-height: 48px; }
   html .callpeek { background: var(--amber-wash); border-color: var(--amber); }
+  /* Round 15 review: A's special picker and D's "next in the book" row are cards of their own in C's morning strip
+     (the Today card is display: contents there), the special first among the day's rows */
+  html .morning .special, html .morning .today__hint {
+    order: 2; flex: 0 0 calc(100% - 30px); min-width: 0; margin: 0; scroll-snap-align: start; padding: 10px 12px;
+    background: var(--surface-panel); border: 1.5px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: var(--elev-1);
+  }
 }
 
 /* A phone held sideways: very little height, plenty of width. */

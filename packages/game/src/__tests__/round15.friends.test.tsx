@@ -420,12 +420,13 @@ describe("a share deleted on another device", () => {
 });
 
 describe("visit: the optional milestone count", () => {
-  it("a whole number 0–999 travels; anything else is dropped", () => {
+  // Round 15 review: the count is clamped to the book's size on read (MAX_MILESTONES = 47 = MILESTONES.length).
+  it("a whole number travels, clamped to the book's size; anything else is dropped", () => {
     const g = planningGame();
     expect(buildSnapshot(g, NOW, undefined, 7).milestones).toBe(7);
     expect(buildSnapshot(g, NOW).milestones).toBeUndefined();
     const raw = buildSnapshot(g, NOW);
-    for (const [v, want] of [[12, 12], [0, 0], [1.5, undefined], ["7", undefined], [-1, undefined], [1e6, undefined], [Number.NaN, undefined]] as const) {
+    for (const [v, want] of [[12, 12], [0, 0], [47, 47], [48, 47], [1.5, undefined], ["7", undefined], [-1, undefined], [1e6, 47], [Number.NaN, undefined]] as const) {
       expect(checkSnapshot({ ...raw, milestones: v }, known)?.milestones).toBe(want);
     }
   });

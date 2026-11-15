@@ -22,6 +22,8 @@ import { Term } from "./Term";
 import { regularFace } from "./RegularsBook";
 import { rivalFace } from "./RivalCard";
 import { voices } from "../lib/voiceKit";
+// Round 15 review: D's "next up" row (pure; lives with the book's data, so it rides in this lazy chunk).
+import { nextMilestoneHint } from "../lib/milestones";
 import "./today.css";
 
 /** Dishes shown as chips (the best few, plus today's special if it isn't one of them). */
@@ -39,7 +41,11 @@ export function TodayCard({ game, meta, send, onTab }: { game: GameState; meta?:
     for (const r of regularsOf(game, meta?.voices)) if (r.open && r.open.weekday === today && r.open.from <= game.day) vip.set(r.open.dishId, r.def.name.split(" ")[0]!);
     return specialPicks(content, game, vip);
   }, [showSpecial, game.day, game.menu, game.stock, game.history.length, game.eightySixed, meta?.voices?.day]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!rows.length && !picks.length) return null;
+  // Round 15 review: D's nextMilestoneHint as one quiet row — only when it returns something (never on day 1, in a
+  // career or in a daily challenge; it is checked there too). Keyed on the day, so it doesn't move during the morning.
+  const hint = useMemo(() => (meta && meta.mode === "owner" && !meta.challenge && game.day >= 1 ? nextMilestoneHint(game, meta) : undefined),
+    [game.day, meta?.milestones?.day, meta?.mode, meta?.challenge]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!rows.length && !picks.length && !hint) return null;
   const face = (kind: string, who: string) => {
     if (kind === "vip") { const def = voices.regulars.regulars.find((r) => r.id === who); return def ? <Avatar spec={regularFace(def)} size={40} /> : null; }
     return <Avatar spec={rivalFace(who, "rival")} size={40} />;
@@ -65,6 +71,11 @@ export function TodayCard({ game, meta, send, onTab }: { game: GameState; meta?:
           </li>
         ))}
       </ul>}
+      {hint && (
+        <p className="today__hint small muted" data-testid="today-milestone">
+          <Icon name="stars" size={16} /> <span><b>Next in the book: {hint.title}.</b> {hint.text}</span>
+        </p>
+      )}
     </section>
   );
 }

@@ -10,7 +10,8 @@ import { bestFor, prettyDate } from "../lib/challenge";
 import {
   hasPending, isOn, leaveBoard, postable, postBests, readBoard, retryPending, rowsFor, saveNick, savedNick, setOn, windowDates, type BoardDoc, type PostResult,
 } from "../lib/challengeBoard";
-import { cleanNick, link, NICK_MAX, nickInput, type Link, type SDb } from "../state/share";
+import { cleanNick, link, type Link, type SDb } from "../state/share";
+import { NickSelect } from "../components/NickSelect";
 
 /** The least time between two reads of the board (a Refresh tap sooner waits). */
 export const REFRESH_MS = 30_000;
@@ -141,10 +142,7 @@ export function ChallengeBoard({ today }: { today: string }) {
         <form className="stack stack--sm" onSubmit={(e) => { e.preventDefault(); void join(); }}>
           <p className="small muted">Join, and your nickname and your best score each day go on this list for everyone who can open the game. Leave any time.</p>
           <div className="row row--wrap">
-            <label className="field spacer">
-              <span className="field__label">Your nickname <span className="muted">(letters and numbers, up to {NICK_MAX})</span></span>
-              <input className="input" value={nick} maxLength={NICK_MAX} autoComplete="off" placeholder="e.g. Sam" onChange={(e) => setNick(nickInput(e.target.value))} />
-            </label>
+            <div className="spacer"><NickSelect value={nick} onChange={setNick} /></div>
             <button type="submit" className="btn btn--tap" disabled={busy}>{busy ? "Joining…" : "Join the board"}</button>
           </div>
         </form>

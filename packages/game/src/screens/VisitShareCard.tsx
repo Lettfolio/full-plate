@@ -12,10 +12,12 @@ import { setHostFlag, useHostFlag } from "../lib/coop/hostFlag";
 import { hostStart, sweepCoop } from "../lib/coop/session";
 import { pendingWriter } from "../lib/coop/hand";
 import {
-  cleanNick, complimentText, nickInput, errCode, gameKey, hiddenVisitors, hideVisitor, link, NICK_MAX, offLine, share, sharedCode, showCode, stopSharing, watchReviews,
+  cleanNick, complimentText, errCode, gameKey, hiddenVisitors, hideVisitor, link, offLine, share, sharedCode, showCode, stopSharing, watchReviews,
   type Link, type VisitReview,
 } from "../state/share";
 import { encodeBrand, resolveBrand } from "../lib/brand";
+import { noteFriendMoment } from "../lib/milestonesHook";
+import { NickSelect } from "../components/NickSelect";
 import "./visit.css";
 
 type Busy = null | "share" | "stop" | "invite";
@@ -26,7 +28,8 @@ export function shareBrand(game: GameState, code: string | undefined): Record<st
   return { shape: shape!, motif: motif!, letter: letter!, primary: primary!, accent: accent!, uniform: uniform!, uniformColour: uniformColour!, menu: menu! };
 }
 
-export function VisitShareCard({ game, brand }: { game: GameState; brand?: string | undefined }) {
+/** Review (D × E): `milestones` is the book's earned count (the visit card shows "N milestones reached"). */
+export function VisitShareCard({ game, brand, milestones }: { game: GameState; brand?: string | undefined; milestones?: number | undefined }) {
   const [conn, setConn] = useState<Link | null>(null);
   const [code, setCode] = useState<string | null | undefined>(undefined);
   const [reviews, setReviews] = useState<VisitReview[]>([]);
@@ -104,14 +107,14 @@ export function VisitShareCard({ game, brand }: { game: GameState; brand?: strin
                 <div className="visitcode" aria-label={`Your code: ${showCode(code).split("").join(" ")}`}>{showCode(code)}</div>
                 <div className="row visitcard__btns">
                   <button className="btn btn--tap" onClick={() => void copy()}><Icon name="clipboard" size={20} />{copied ? "Copied" : "Copy"}</button>
-                  <button className="btn btn--tap" disabled={!!busy} onClick={() => void run("share", async (l) => { setCode(await share(l, game, { brand: shareBrand(game, brand) })); setNote("Updated: friends see today's room and numbers."); })}>{busy === "share" ? "Updating…" : "Update"}</button>
+                  <button className="btn btn--tap" disabled={!!busy} onClick={() => void run("share", async (l) => { setCode(await share(l, game, { brand: shareBrand(game, brand), milestones })); noteFriendMoment("share"); setNote("Updated: friends see today's room and numbers."); })}>{busy === "share" ? "Updating…" : "Update"}</button>
                   <button className="btn btn--ghost btn--tap btn--danger-text" disabled={!!busy} onClick={() => void run("stop", async (l) => { await stopSharing(l, game); setCode(null); setNote("Stopped. That code doesn't open anything now."); })}>{busy === "stop" ? "Stopping…" : "Stop sharing"}</button>
                 </div>
               </>
             ) : (
               <>
                 <p className="small muted">A friend with the code can look round: the room, menu, team, reviews and this week's numbers. Never your cash, stock or saves.</p>
-                <button className="btn btn--green btn--tap" disabled={!!busy || code === undefined} onClick={() => void run("share", async (l) => setCode(await share(l, game, { brand: shareBrand(game, brand) })))}>{busy === "share" ? "Sharing…" : "Share my restaurant"}</button>
+                <button className="btn btn--green btn--tap" disabled={!!busy || code === undefined} onClick={() => void run("share", async (l) => { setCode(await share(l, game, { brand: shareBrand(game, brand), milestones })); noteFriendMoment("share"); })}>{busy === "share" ? "Sharing…" : "Share my restaurant"}</button>
               </>
             )}
           </div>
@@ -140,10 +143,7 @@ export function VisitShareCard({ game, brand }: { game: GameState; brand?: strin
             ) : (
               <>
                 <p className="small muted">Your friend plans tonight's menu and who's on the <Term id="rota" inline>rota</Term>; you look it over and run the service. You both see the evening. Emotes only, no chat.</p>
-                <label className="field">
-                  <span className="field__label">Your nickname</span>
-                  <input className="input" value={nick} maxLength={NICK_MAX} placeholder="Host" onChange={(e) => setNick(nickInput(e.target.value))} />
-                </label>
+                <NickSelect value={nick} onChange={setNick} none="Choose a name (or stay “Host”)" />
                 <button className="btn btn--tap" disabled={!!busy} onClick={() => void invite()}><Icon name="people" size={20} />{busy === "invite" ? "Making a code…" : "Invite a friend"}</button>
               </>
             )}

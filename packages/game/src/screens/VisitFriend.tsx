@@ -8,7 +8,8 @@ import { expired } from "../lib/coop/protocol";
 import { findHost, guestJoin, sweepCoop, type DocWriter } from "../lib/coop/session";
 import type { GuestDoc, HostDoc } from "../lib/coop/protocol";
 import { known } from "../lib/visit";
-import { cleanNick, link, NICK_MAX, nickInput, offLine, openShare, parseCode, type Link, type SDb, type ShareSnapshot } from "../state/share";
+import { cleanNick, link, offLine, openShare, parseCode, type Link, type SDb, type ShareSnapshot } from "../state/share";
+import { NickSelect } from "../components/NickSelect";
 import { CoopShiftGuest } from "./CoopShiftGuest";
 import { VisitRoom } from "./VisitRoom";
 import "./visit.css";
@@ -82,10 +83,7 @@ export function VisitFriend({ onBack }: { onBack: () => void }) {
               <span className="field__label">Friend's code</span>
               <input className="input visitfriend__code" value={code} maxLength={14} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="ABCDE-23456" onChange={(e) => setCode(e.target.value.toUpperCase())} />
             </label>
-            <label className="field">
-              <span className="field__label">Your nickname <span className="muted">(letters and numbers, up to {NICK_MAX})</span></span>
-              <input className="input" value={nick} maxLength={NICK_MAX} autoComplete="off" placeholder="e.g. Sam" onChange={(e) => setNick(nickInput(e.target.value))} />
-            </label>
+            <NickSelect value={nick} onChange={setNick} />
             <button className="btn btn--primary btn--tap" type="submit" disabled={!conn || busy || !code.trim()}>{busy ? "Looking…" : "Go"}</button>
           </form>
         )}

@@ -32,9 +32,17 @@ export function saveNote(status: StoreStatus): { icon: "cloud" | "cloudOff" | "w
  * Round 11 (D, U11): during service also once per sim-hour and when a hands-on shift starts or stops, so a reload
  * mid-shift loses at most an hour of the clock and goes back into hands-on play.
  */
+/**
+ * Round 15 review (A's reload note): today's special and the emergency van's deliveries are saved when made, so a
+ * reload mid-morning keeps them. Cash, stock and the van's count move together in that one state, so a reload can't
+ * duplicate a delivery or refund it; the sim is deterministic, so it rerolls nothing. Empty when neither is used.
+ */
+const dayCall = (g: GameState): string =>
+  (g.special?.day === g.day ? `:sp${g.special.dishId}.${g.special.markup}` : "") + (g.emergency?.day === g.day ? `:em${g.emergency.qty}` : "");
+
 export function autosaveKey(game: GameState, m: PathMeta): string {
   const hour = game.phase === "service" ? `:h${Math.floor(game.tick / SERVICE_HOUR_TICKS)}:${m.handsOn?.role ?? ""}` : "";
-  return `${m.mode}:${game.seed}:${game.day}:${game.phase}:${m.fork.chosen ?? ""}:${m.empire?.nextId ?? ""}:${m.stars?.nextId ?? ""}:${m.stars?.ledger.persistentMult ?? ""}:${m.career?.day ?? ""}:${m.career?.log.length ?? ""}:${m.career?.handover ? 1 : 0}${hour}:${m.brand ?? ""}:${(m.customDishes ?? []).map((d) => d.id).join(",")}:${m.cookbookRev ?? ""}:${m.milestones ? `${m.milestones.day}.${Object.keys(m.milestones.got).length}` : ""}`; // R15-D: a new page in the book is saved at once (no second toast after a reload)
+  return `${m.mode}:${game.seed}:${game.day}:${game.phase}:${m.fork.chosen ?? ""}:${m.empire?.nextId ?? ""}:${m.stars?.nextId ?? ""}:${m.stars?.ledger.persistentMult ?? ""}:${m.career?.day ?? ""}:${m.career?.log.length ?? ""}:${m.career?.handover ? 1 : 0}${hour}:${m.brand ?? ""}:${(m.customDishes ?? []).map((d) => d.id).join(",")}:${m.cookbookRev ?? ""}:${m.milestones ? `${m.milestones.day}.${Object.keys(m.milestones.got).length}` : ""}${dayCall(game)}`; // R15-D: a new page in the book is saved at once (no second toast after a reload)
 }
 
 /**

@@ -27,7 +27,9 @@ export type StrategyName =
   | "learner-rota" | "learner-overstock" | "learner-dog" | "learner-idleChef" | "learner-underpriced" | "decorator"
   | "special-smart" | "special-naive" | "emergency-spam"
   // round 15 (B): the typical owner making manager's calls during service (sensible ones, one kind only, or spamming one)
-  | "caller" | `caller-${CallKind}` | `spam-${CallKind}`;
+  | "caller" | `caller-${CallKind}` | `spam-${CallKind}`
+  // round 15 review: both opt-in rule sets at once
+  | "special-smart+caller";
 
 export interface Strategy {
   name: StrategyName;
@@ -119,6 +121,8 @@ export const STRATEGIES: Record<StrategyName, Strategy> = {
   // Round 15 (B): the typical owner who makes manager's calls when the floor says so (comp, push/ease, home/call in).
   caller: { ...TYPICAL, name: "caller", calls: { kinds: CALL_KINDS, style: "sensible" } },
   ...callerVariants(),
+  // Round 15 review: the smart special and the sensible caller together (A × B).
+  "special-smart+caller": { ...TYPICAL, name: "special-smart+caller", special: "smart", calls: { kinds: CALL_KINDS, style: "sensible" } },
   nohire: { name: "nohire", priceMult: 1, menuSize: 6, coverCash: Infinity, secondHireCash: Infinity, tableCash: 2_000_000, stockDays: 1.3, hireBy: "value", noHire: true },
 };
 
