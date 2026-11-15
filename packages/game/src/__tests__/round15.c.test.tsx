@@ -141,6 +141,18 @@ describe("Settings › Appearance", () => {
     expect(PAGE_COLOUR.light).toBe(lightTok("cream"));
     expect(PAGE_COLOUR.dark).toBe(darkTok("cream"));
   });
+  it("storage blocked: Dark still applies for the visit (prefs fall back to memory)", () => {
+    mockMedia(() => false);
+    const set = Storage.prototype.setItem, get = Storage.prototype.getItem;
+    Storage.prototype.setItem = () => { throw new Error("blocked"); };
+    Storage.prototype.getItem = () => { throw new Error("blocked"); };
+    try {
+      resetStorageForTests(); resetSettingsCache();
+      expect(getSettings().theme).toBe("auto");
+      setSettings({ theme: "dark" });
+      expect(currentTheme()).toBe("dark");
+    } finally { Storage.prototype.setItem = set; Storage.prototype.getItem = get; }
+  });
   it("resolveTheme", () => {
     expect(resolveTheme("auto", true)).toBe("dark");
     expect(resolveTheme("auto", false)).toBe("light");

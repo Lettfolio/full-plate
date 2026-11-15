@@ -2744,3 +2744,143 @@ event deck and incidents are already shown as cards), a same-day emergency order
   tip slot moves which line sits under the dock at capture); 1024×768-normal and 1280×800-large went 1 lower. Baseline
   raised for the two, the rest left as they were.
 - Balance (200 seeds): typical 90.0 / cheap 68.0 / nohire 0; no sim file changed.
+
+## Round 15 — C: dark mode, a calmer phone morning, the polish list
+
+No sim change (`git diff 8eb6b8e -- packages/sim-* packages/handson` is empty). Tests: `round15.c.test.tsx`; one
+existing expectation gained the new setting (`r7shell`: `theme: "auto"`, as R12-A and R13-C did for theirs).
+
+### On screen
+
+- **Settings › Appearance: Light / Dark / Match device** (U19; default Match device). Dark is the same restaurant after
+  closing: warm charcoal panels (never grey or blue), cream ink, the header band the darkest thing on the page. Every
+  screen follows — title, picker, lease, planning (all tabs, the menu matrix and its phone list), service, the evening,
+  the fork, game over, the win, Empire (world map at night, the city map's districts, the board), Stars, the career
+  screens, the hands-on shift, the brand kit, invent a dish, today's challenge, visit a friend, every dialog and toast.
+  - **Accents** are a step lighter in dark, so they read as text on the dark panels *and* carry dark text when they are a
+    fill (`--on-fill`): the primary button is coral with charcoal lettering, the green buttons light basil. (No colour
+    can do both with white text: white on X ≥ 4.5:1 needs X's luminance ≤ 0.18, X on charcoal ≥ 4.5:1 needs ≥ 0.22.)
+  - **Toasts** invert (a cream chip with charcoal text) so they still stand off the page.
+  - **The floor canvas** is drawn at night: darker boards, tiles, steel, paving and furniture, lamps a little brighter
+    (`--art-*` in `dark.css`, read by `canvas/artPalette.ts`); its labels follow the tokens (cream on charcoal chips).
+    It re-reads its colours at the next frame when the theme flips, mid-service included.
+  - **The hands-on kitchen** gets the same night art; its tickets, prompt and hint pills, mini-game cards and HUD keep
+    the light inks (paper tickets in a night kitchen), because the package's renderer pairs ink/paper with fixed
+    colours of its own (`packages/handson` is untouched).
+  - **Maps** (`map.css` variables): night sea and land, light labels on dark halos. **Charts**: the menu matrix's
+    quadrants and labels, the evening's and the board's bars (grid lines from `--chart-grid`). **Focus rings**: the
+    light sky ring (≥ 3:1 on every dark surface).
+  - **The brand kit**: brand colours are only ever fills and stripes with auto light/dark text, so they read on both;
+    the logo chip sits on the dark panel. **The postcard keeps its own (light) look** in dark — its room is drawn with
+    the light palette (`RestaurantView(canvas, "light")`) and the win picture uses the light tokens.
+  - **No flash on load**: `public/assets/theme-boot.js`, a classic same-origin script in `<head>` (the Pages CSP's
+    `script-src 'self'` allows it; nothing inline, no hash needed), sets `data-theme` before the first frame from the
+    stored setting (read only, with `lib/storage.ts`'s key scoping and its pre-migration fallback). `lib/theme.ts` takes
+    over when the app runs: Settings, the device switching while Match device is on (live), the account's copy of the
+    settings. `<meta name="color-scheme" content="light dark">`, `color-scheme` on `:root`, and two media-keyed
+    `theme-color` metas (both set to the chosen page colour when she picks Light or Dark).
+- **The phone's morning strip** (R14.10): on a phone (≤ 480 px) the morning's notices (stock warning, fatigue, bank),
+  each Today row, the Try card and the gossip are one row she swipes (scroll-snap, the next card peeking in at the
+  right edge), urgent ones first, gossip last. Each card keeps its own content and buttons (the Today card's rows each
+  become a card; A's JSX is untouched — Planning only gained the wrapper `.morning`, which is `display: contents` on
+  tablets and desktops, so nothing moves there). The day's three beats fit one line (the beats still to come show
+  their icon only; the list's label names all three). Measured on the owner-planning save, days 21–26 at 390×844:
+  the tab content starts at **474–622 px** (was 704–1311 px; on Day 26 with the Today card and the Try card up, 1311).
+- **Polish** (R14.11 and the sweep):
+  - The service sheet's peek has a **Bar** chip beside Cook / Serve it yourself ("Run the bar yourself, for the rest
+    of tonight"); below 360 px the "for the rest of tonight" note hides so both fit.
+  - The dock's hint strip on a phone: a long hint wraps onto two lines inside the strip instead of being cut mid-word
+    at the edge (320 and 390); the strip snaps hint by hint.
+  - 640×400 Decorate tab: measured on this branch, Decorate ends at 427 px inside a strip ending at 431 (its 4 px end
+    padding) when scrolled to the end; nothing past the edge, so nothing to change.
+  - The R14 Friends card's Hide wrap: fixed by the R14 review (R14-10); not re-run here (needs the co-op mock).
+  - Found in the sweep: the Stars hero's three stars and the menu matrix legend's "●" were counted as low-contrast
+    text in light too (decorative glyphs); now `role="img"` with the count in its label / `aria-hidden`. The probe's
+    light `contrast` falls accordingly. The morning icon in the day's beats was ink on amber (dark: charcoal).
+
+### Where the code lives (merge watch)
+
+| File | What changed |
+| --- | --- |
+| `lib/theme.ts`, `dark.css`, `canvas/artPalette.ts`, `public/assets/theme-boot.js` | new |
+| `lib/settings.ts` | `theme` field (default "auto"), `applyTheme` wherever text size and motion are applied |
+| `theme.css` | literals that were text-on-wash, washes and tinted borders became tokens (light values = the literals); `--on-fill` for text on fills; one "Round 15 — C" block at the end |
+| `phone.css` | one "Round 15 — C" section at the end of the ≤ 480 px block |
+| `main.tsx`, `index.html` | `import "./dark.css"`; color-scheme / theme-color metas and the boot script |
+| `components/SettingsBody.tsx` | one row (Appearance), marked `R15-C` |
+| `screens/Planning.tsx` | the `.morning` wrapper around gossip, Today, Try and the notices (two lines, marked `R15-C`) |
+| `screens/Service.tsx` | `PeekJumpIn`: the Bar chip beside the existing one (marked `R15-C`) |
+| `screens/HandsOnShift.tsx` | `readShiftPalette` instead of `readPalette`, and a theme listener (marked `R15-C`) |
+| `canvas/RestaurantView.ts`, `canvas/floorPalette.ts` | a view keeps its own palette (set as the module palette each frame), re-read on a theme flip; `look: "light"` |
+| `lib/postcard.ts` | the room and the win picture keep the light look |
+| `screens/planning/MenuMatrix.tsx` | class names on its SVG parts (the light colours stay as attributes) |
+| `screens/paths/StarsTab.tsx`, `screens/planning/MenuMatrixPanel.tsx` | decorative glyphs out of the a11y tree |
+| `scripts/probe.mjs`, `scripts/type-audit.mjs`, `package.json` | a dark pass (`FP_PROBE_THEME`, `FP_AUDIT_THEMES`); `audit:large` runs it |
+
+### Settings, motion, sound
+
+One new row (Appearance). Nothing animates on a theme change and nothing makes a sound.
+
+### Checks (built dist)
+
+- **Main JS 165.08 → 166.14 kB** (+1.06; budget 2 kB): `lib/theme.ts`, the setting, the Appearance row's import, the
+  `.morning` wrapper. Lazy: `RestaurantView` 45.38 → 45.84, `Service` 28.27 → 28.59, `MenuMatrixPanel` 6.96 → 7.37,
+  `SettingsBody` 7.66 → 7.82, `postcard` 10.67 → 10.75; the hands-on palette/sprites shared chunk is now named
+  `artPalette` (10.58 → 11.41). Main CSS 163.23 → 171.93 kB (`dark.css` and the new tokens). `theme-boot.js` 1.4 kB.
+- **Probe** — a dark pass (`FP_PROBE_THEME`, default "light,dark": the device in dark mode, Appearance on Match device,
+  each screen checked to really be dark): ten "-dark" rows added to the baseline, **contrast 0 and contrastLive 0 on
+  all ten**, every other count equal to the light row of the same size, 0 errors. Light rows: `contrast` 2/1 → **0**
+  everywhere (the Stars hero's stars and the matrix legend's dot, decorative, now out of the count — they failed in
+  light too); `underBar` upright phone Normal 30 → 27, Bigger 31 → 37: the morning strip brings the tab content up
+  into the first screen, so the Menu tab's chips and toggle (and the Restaurant tab's chips) now sit under the dock at
+  arrival — the point of the change. `clipped` 0, `notAtTop` 0 everywhere. Checked against master's own dist probed
+  on the same machine the same day (`covered` +4 on three runs of one live screen, `21-service-4x`, was load: a
+  re-run gave master's numbers).
+- **Type audit**: Normal 129 screens, 0 < 13 px, 0 errors. **`audit:large` now runs Bigger + dark too**, on
+  1024×768, 390×844 (phone) and 844×390 (phone sideways): 259 screens, 0 DOM and 0 canvas text < 13 px, 0 errors;
+  the three dark rows added to the `audit-large` baseline.
+- **Pages CSP**: the build's only scripts are `./assets/theme-boot.js` (classic, same origin) and the module entry;
+  no inline script or style (round13.csp passes).
+- **Tests** 1,668 → **1,997** (+329 in `round15.c.test.tsx`: 289 of them one dark text/background pair each). The
+  whole suite green on a quiet machine; under a load of ~20 on two cores the known slow tests (sim-core pricing,
+  handson golden, the sim-empire benchmark and growth run, careerHandsOn) and `round11.loading`'s crash-delete (its
+  60 ms wait for a dynamic import) timed out, and passed alone.
+- **Balance** (200 seeds): typical 90.0 / balanced 98.5 / cheap 68.0 / premium 99.0 / nohire 0 / learner 98.0 /
+  decorator 88.0 — no sim file touched.
+- **Playtest** (built dist, `vite preview` 127.0.0.1, Playwright, 390×844 touch and 1024×768 touch; shots
+  `scratchpad/shots/r15/C/`): Settings › Appearance › Dark → charcoal page, toolbar colour follows → reload: the first
+  frame is already dark (rAF before the first paint: `data-theme="dark"`, body #1b1714; never light) → planning: the
+  morning strip swiped with a real touch drag to the next card, tab content at 474 px, no sideways scroll → service:
+  the floor at night (pixel check) → phone: the peek's Bar chip → the hands-on bar shift at night → evening → the
+  postcard keeps its light look (preview mean brightness 185) → Match device follows the device both ways, live →
+  Light on a dark device stays light → Bigger + dark, no sideways scroll. **0 page errors.** Pages build
+  (`FP_TARGET=pages`) in a browser, light and dark: **0 CSP violations**, 0 errors.
+
+### Self-attack (what I tried, what held)
+
+- **Money / score**: the theme changes no state; flipping it mid-service and mid-shift only re-reads colours (the
+  floor at its next frame, the kitchen at once); the session, the score and the clock carry on.
+- **Reload mid-action**: Dark → reload → dark at the first frame; Match device → the device flips while the game is
+  open → it follows. A theme picked while the Settings sheet is open survives closing it and a reload.
+- **Old settings / old saves**: settings with no `theme` load as Match device; `"purple"` as Match device; saves are
+  untouched (corpus test green).
+- **Storage blocked**: the boot script falls back to the device (light in the test), no error; picking Dark still
+  works for the visit (prefs in memory; test).
+- **Storage on a Pages path**: the boot script reads the scoped key, then the unscoped one a page that hasn't migrated
+  yet still has (tests for both); it never writes.
+- **Junk in the CSS**: an `--art-*` that isn't a colour is ignored (test); a theme token can't be overridden through
+  `--art-*` (test).
+- **Offline**: the boot script is a static file in `assets/` like the chunks; if it ever failed to load the page
+  falls back to `lib/theme.ts` at start (a light first frame for a dark choice, once).
+- **The postcard / win picture**: drawn light whatever the theme (pixel check; code reads the light fallbacks).
+
+### Left out, and why
+
+- **Canvas contrast is reasoned and spot-checked, not measured**: the probe judges DOM text; canvas labels in dark
+  were checked by eye on every canvas screen at four sizes (floor chips are cream on charcoal or charcoal on cream;
+  the kitchen keeps its light inks on purpose).
+- Plates, cups and table settings on the floor are drawn in `--paper`, so in dark they are dark crockery; the decor
+  items (rugs, panels, plants) keep their daytime colours. Both read fine; an artist may want night versions.
+- The illustrations (title shopfront, goal explainer, the plate) keep their own colours: they are pictures.
+- The Today card's "Today" kicker is hidden in the phone strip (each row is a card of its own there).
+- The Friends card's Hide wrap (R14-10) and the 640×400 Decorate tab were verified, not changed.

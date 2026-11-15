@@ -223,3 +223,11 @@ CANCEL_ORDER rounds a partial refund down (order 2, cancel 1 no longer beats buy
   an init script that makes `window.localStorage` throw for "storage blocked".
 - **Type audit:** `node packages/game/scripts/type-audit.mjs` covers Your games, rename, delete, New game's slot choice and
   the save mark sheet.
+
+## Round 15 — C: the Appearance setting
+
+`Settings.theme` ("light" | "dark" | "auto", default "auto") is one more field of the settings in
+`full-plate:settings:v1` (through `lib/storage.ts`, scoped as every key) and rides the account's `prefs` document like
+the others; an old settings object without it loads as "auto", anything else unknown as "auto". Nothing in a save
+changes. `public/assets/theme-boot.js` only READS that key before the first paint (scoped key first, then the
+unscoped one a not-yet-migrated page still has); it never writes.
