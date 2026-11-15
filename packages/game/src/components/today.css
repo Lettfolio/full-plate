@@ -6,3 +6,18 @@
 .today__row > div { flex: 1 1 260px; min-width: 0; }
 .today__row .btn { flex: none; min-height: 44px; }
 .today__done { font-size: var(--fs-sm); }
+/* Round 15 (A): today's special — chips she can reach with one thumb, the why-today line, the board price. */
+.special { display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.special:last-child { border-bottom: 0; padding-bottom: 0; }
+.special__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.special__picks, .special__price { display: flex; flex-wrap: wrap; gap: 6px; }
+.special__pick {
+  min-height: 44px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line-strong);
+  background: var(--paper); color: var(--ink); font: inherit; font-size: var(--fs-sm); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; text-align: left;
+}
+.special__pick.is-on { background: var(--basil-wash); border-color: var(--basil-deep); font-weight: var(--fw-label); }
+.special__pick--warn:not(.is-on) { border-style: dashed; }
+.special__pick:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.special__why { margin: 0; }
+.special__why--warn { color: var(--amber-deep); }

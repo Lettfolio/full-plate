@@ -11,6 +11,7 @@ import {
   ORDER_PRICE_CLAMP,
   OUT_OF_STOCK_PATIENCE_HIT,
   SET_MENU_SEGMENTS,
+  SPECIAL,
 } from "../constants";
 import type { Rng } from "../rng";
 import { canPlate, consumeDish, stockQty } from "../stock";
@@ -28,6 +29,7 @@ import { clamp, findSegment, logEvent, monthOf, tallyOf } from "../util";
 import { offeredDishes, planArrivals, setOfferFor } from "./arrival";
 import type { SystemResult } from "./system";
 import { decorEffects } from "../decor";
+import { activeSpecial } from "../special";
 
 type Offered = ReturnType<typeof offeredDishes>[number];
 
@@ -37,7 +39,10 @@ export function dishWeight(o: Offered, seg: SegmentDef): number {
   const suggested = Math.max(1, o.dish.suggestedPrice);
   const [lo, hi] = ORDER_PRICE_CLAMP;
   const over = clamp((o.item.price - suggested) / suggested, lo, hi);
-  return Math.max(MIN_DISH_WEIGHT, appeal * (1 - seg.priceSensitivity * over));
+  if (o.boost === undefined) return Math.max(MIN_DISH_WEIGHT, appeal * (1 - seg.priceSensitivity * over));
+  // Round 15: today's special — guests forgive SPECIAL.leeway of a price over suggested, and pick it `boost`× as often.
+  const forgiven = over > 0 ? Math.max(0, over - SPECIAL.leeway) : over;
+  return Math.max(MIN_DISH_WEIGHT, appeal * (1 - seg.priceSensitivity * forgiven)) * o.boost;
 }
 
 const coursePools = new WeakMap<readonly Offered[], Map<string, Offered[]>>();
@@ -89,6 +94,8 @@ export interface Kitchen {
   used: Record<string, number>;
   /** [round 3] Stock cost of plates fired this run, per dish (merged into tally.dishes[].foodCost at the end). */
   dishCost?: Record<string, number>;
+  /** [round 15] Today's special dish id (its tickets are flagged), when there is one. */
+  special?: string;
 }
 
 /** Fires one plate: consumes stock, books cost and creates the ticket. Returns the pence paid for it, or undefined when out of stock. */
@@ -108,6 +115,8 @@ export function firePlate(content: ContentPack, k: Kitchen, c: Customer, dish: D
     ticksRemaining: dish.prepTicks,
     quality: 0,
     freshness: used.freshness,
+    // Round 15: a plate of today's special (the kitchen takes SPECIAL.prepMult longer over it).
+    ...(k.special === dish.id ? { special: true } : {}),
   });
   return used.cost;
 }
@@ -213,6 +222,8 @@ export function orderSystem(content: ContentPack, state: GameState, rng: Rng): S
     used: { ...tally.ingredientsUsed },
     dishCost: {},
   };
+  const sp = activeSpecial(state);
+  if (sp) k.special = sp.dishId;
   let actions = k.tally.actionsLeft;
   const updated = new Map<string, Customer>();
   for (const c of ready) {

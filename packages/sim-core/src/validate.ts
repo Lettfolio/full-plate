@@ -36,6 +36,11 @@ const staff = obj({
 
 const menuItem = obj({ dishId: id, price: num(0, MONEY), active: bool, sold7d: opt(n), margin7d: opt(money), recent: opt(arr(obj({ sold: n, margin: money }), 60)) });
 
+const daySpecial = obj({
+  dishId: id, streak: int(0, DAYS), markup: num(0, 100), sold: n, revenue: money, margin: money, usual: opt(n),
+  soldOut: bool, nudge: num(-100, 100), board: oneOf("fresh", "tired", "stale"), off: opt(bool),
+});
+
 const dayResult = (partial: boolean) => {
   const f = <T,>(c: Check<T>) => (partial ? opt(c) : c);
   return obj({
@@ -44,6 +49,9 @@ const dayResult = (partial: boolean) => {
     perChef: opt(rec(obj({ plates: n, qualityMean: n }), 100)),
     freshnessMean: opt(n),
     decor: opt(anyJson),
+    // Round 15: the day's special and the emergency van.
+    special: opt(daySpecial),
+    emergency: opt(obj({ qty: n, cost: money, premium: money })),
     incidents: opt(arr(obj({ kind: id, resolution: text, outcome: text }), 500)),
     ownerCovered: opt(arr(role, 10)),
     day: f(day), covers: f(n), walkouts: f(n),
@@ -70,7 +78,7 @@ const customer = obj({
 
 const ticket = obj({
   id, customerId: id, dishId: id, createdTick: tick, ticksRemaining: n, chefId: opt(id), quality: n,
-  freshness: opt(n), remakeOf: opt(n), atPass: opt(bool), platedAtTick: opt(tick), claimedAtTick: opt(tick),
+  freshness: opt(n), remakeOf: opt(n), atPass: opt(bool), platedAtTick: opt(tick), claimedAtTick: opt(tick), special: opt(bool),
 });
 
 const incident = obj({
@@ -153,6 +161,9 @@ const gameState = obj<GameState>({
   recruitmentFee: opt(money),
   adviceLog: opt(rec(obj({ day, count: n, subject: str(400) }), 50)),
   decor: opt(decor),
+  // Round 15 (opt-in): the day's special, today's emergency deliveries.
+  special: opt(obj({ day, dishId: id, markup: num(0, 100), streak: int(0, DAYS) })),
+  emergency: opt(obj({ day, qty: n, cost: money, premium: money })),
 }, false);
 
 /** Shared with sim-career (a relationship keeps a Staff snapshot; a week keeps its DayResults). */

@@ -25,6 +25,7 @@ import { staffMoodSystem } from "./systems/staffMood";
 import { statsSystem, buildDayResult } from "./systems/stats";
 import { coveringRoles, frontCharm, serverActionsPerTick, type System, type SystemResult } from "./systems/system";
 import { wasteSystem } from "./systems/waste";
+import { specialSystem } from "./special";
 import type { ContentPack, Customer, GameState, SimEvent, StepResult, Table } from "./types";
 import { SERVICE_TICKS } from "./types";
 import { emptyTally, findDish, findIngredient, foldLog, logEvent, tallyOf } from "./util";
@@ -47,6 +48,8 @@ export const EVENING_SYSTEMS: readonly System[] = [
   financeSystem,
   (c, s) => checkSolvency(c, s),
   wasteSystem,
+  // Round 15: what today's special did (no-op without one), before its popularity nudge is folded in.
+  specialSystem,
   reputationSystem,
   staffMoodSystem,
   eventDeckSystem,
@@ -109,7 +112,7 @@ export function canonicalState(s: GameState): GameState {
     eventHistory: s.eventHistory, gameOverReason: s.gameOverReason, incidents: s.incidents, goals: s.goals,
     ownerCovering: s.ownerCovering, ownerFatigue: s.ownerFatigue, shortDelivery: s.shortDelivery, incidentsHandled: s.incidentsHandled,
     handsOn: s.handsOn, setMenu: s.setMenu, ownerProfile: s.ownerProfile, recruitmentFee: s.recruitmentFee, adviceLog: s.adviceLog,
-    decor: s.decor, starterLoan: s.starterLoan,
+    decor: s.decor, starterLoan: s.starterLoan, special: s.special, emergency: s.emergency,
   };
   return out;
 }
@@ -279,7 +282,7 @@ export function advanceDay(state: GameState, content?: ContentPack): StepResult 
   const footfallMods = state.footfallMods
     .map((m) => ({ ...m, daysRemaining: m.daysRemaining - 1 }))
     .filter((m) => m.daysRemaining > 0);
-  const { activeEvent: _a, service: _s, shortDelivery: _sd, ownerCovering: _oc, handsOn: _h, ...rest } = state;
+  const { activeEvent: _a, service: _s, shortDelivery: _sd, ownerCovering: _oc, handsOn: _h, emergency: _em, ...rest } = state;
   const shortOrder = short ? state.orders[short.index] : undefined;
   const next: GameState = {
     ...rest,

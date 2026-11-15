@@ -130,7 +130,7 @@ export function clippingDay(weeks: readonly WeekScore[]): number | undefined {
 export const clipFrom = (memo: VoicesMemo | undefined, seed: number, weeks: readonly WeekScore[]): number | undefined =>
   (memo && memo.seed === seed ? memo.clip : undefined) ?? clippingDay(weeks);
 
-export interface RivalPost { day: number; weekday: string; kind: RivalPostKind; text: string }
+export interface RivalPost { day: number; weekday: string; kind: RivalPostKind | "yourSpecial"; text: string }
 
 /** Which mornings of the week starting `start` they post on (two or three of them). */
 export function postDays(game: GameState, start: number): number[] {
@@ -147,13 +147,18 @@ export function postFor(game: GameState, rival: Rival, day: number, weeks: reado
     const xs = game.history.filter((d) => d.day < day - 1 && d.day >= day - 8 && wasOpen(d));
     return xs.length ? xs.reduce((a, d) => a + d.covers, 0) / xs.length : undefined;
   })();
-  let kind: RivalPostKind;
+  let kind: RivalPostKind | "yourSpecial";
+  // Round 15 (A): her day's special sold out or sold well (not on a bad night): they noticed.
+  const sp = wasOpen(y) && y!.special && !y!.special.off ? y!.special : undefined;
+  const specialNews = !!sp && !!voices.rival.specialPosts?.length && (sp.soldOut ? sp.sold >= 6 : sp.usual !== undefined && sp.sold >= Math.max(6, sp.usual * 1.5));
   if (wasOpen(y) && (y.walkouts >= 4 || y.averageRating < 3)) kind = "yourBadNight";
+  else if (specialNews) kind = "yourSpecial";
   else if (wasOpen(y) && (y.averageRating >= 4.3 || (avg !== undefined && y.covers >= avg * 1.3 && y.covers >= 20))) kind = "yourGoodNight";
   else if (!lastWeek || lastWeek.result === "level" || lastWeek.you === undefined) kind = "close";
   else kind = lastWeek.result === "you" ? "youLead" : "theyLead";
-  const dish = dishLabel(y?.bestDish);
-  const text = fill(pickBy(rival.personality.posts[kind], game.seed, "rival:text", day), {
+  const dish = dishLabel(kind === "yourSpecial" ? sp!.dishId : y?.bestDish);
+  const pool = kind === "yourSpecial" ? voices.rival.specialPosts! : rival.personality.posts[kind];
+  const text = fill(pickBy(pool, game.seed, "rival:text", day), {
     rival: rival.name, rivalFirst: rival.first, rivalPlace: rival.place, restaurant: game.restaurantName,
     district: voices.rival.districtWords[game.districtId] ?? "town",
     dish: dish ?? "special",

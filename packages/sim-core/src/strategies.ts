@@ -15,11 +15,16 @@ import { allAdvice, rotaAdvice } from "./advice";
 import { stockQty } from "./stock";
 import { findDecorItem, installed as installedDecor, wearOf as decorWear } from "./decor";
 import type { AdviceKind, Candidate, Command, ContentPack, Difficulty, GameState, StaffRole } from "./types";
+import { SPECIAL } from "./constants";
+import { emergencyPlan, platesWith, runBefore, specialBoost, specialPrice } from "./special";
+import { expectedCovers, platesPerGuest } from "./forecast";
+import { plateCost } from "./util";
 
 // ── strategies ──
 export type StrategyName =
   | "balanced" | "cheap" | "premium" | "nohire" | "typical" | "learner"
-  | "learner-rota" | "learner-overstock" | "learner-dog" | "learner-idleChef" | "learner-underpriced" | "decorator";
+  | "learner-rota" | "learner-overstock" | "learner-dog" | "learner-idleChef" | "learner-underpriced" | "decorator"
+  | "special-smart" | "special-naive" | "emergency-spam";
 
 export interface Strategy {
   name: StrategyName;
@@ -56,6 +61,14 @@ export interface Strategy {
    */
   decor?: readonly string[];
   decorCash?: number;
+  /**
+   * [round 15] The day's special each morning: "smart" picks the dish the board earns most on (margin over its course,
+   * enough stock, rotated before it tires; +10% when the price allows) and calls the emergency van for a dish the larder
+   * can't make at all; "naive" puts the first main on at +10% every day.
+   */
+  special?: "smart" | "naive";
+  /** [round 15] "spam": never orders ahead; every morning fills what it can with the emergency van instead. */
+  emergency?: "spam";
 }
 
 const TYPICAL: Strategy = { name: "typical", priceMult: 1, menuSize: 8, coverCash: 150_000, secondHireCash: 800_000, tableCash: 1_200_000, stockDays: 2.0, hireBy: "value", typical: true };
@@ -80,6 +93,10 @@ export const STRATEGIES: Record<StrategyName, Strategy> = {
     ...TYPICAL, name: "decorator", decorCash: 1_000_000,
     decor: ["light_lanterns", "seat_cushions", "sign_chalk", "table_gingham", "music_radio", "walls_stripes", "window_cakes", "plant_baskets", "floor_rugs"],
   },
+  // Round 15: the typical owner with the day's special (smart, naive) and one who only ever buys from the emergency van.
+  "special-smart": { ...TYPICAL, name: "special-smart", special: "smart" },
+  "special-naive": { ...TYPICAL, name: "special-naive", special: "naive" },
+  "emergency-spam": { ...TYPICAL, name: "emergency-spam", emergency: "spam" },
   nohire: { name: "nohire", priceMult: 1, menuSize: 6, coverCash: Infinity, secondHireCash: Infinity, tableCash: 2_000_000, stockDays: 1.3, hireBy: "value", noHire: true },
 };
 
@@ -225,6 +242,7 @@ const PLATES_PER_COVER = 1.8;
 
 /** In the evening, orders tomorrow's needs from the busiest recent day (deliveries arrive next morning). */
 export function restock(content: ContentPack, s: GameState, strat: Strategy, step: Step): GameState {
+  if (strat.emergency === "spam") return s;
   const recent = s.history.slice(-7).map((h) => h.covers + h.walkouts / 2);
   const covers = Math.max(30, ...recent);
   const active = s.menu.filter((m) => m.active).map((m) => content.dishes.find((d) => d.id === m.dishId)!);
@@ -239,6 +257,53 @@ export function restock(content: ContentPack, s: GameState, strat: Strategy, ste
     if (have < target) cur = step(cur, { type: "ORDER_STOCK", ingredientId: id, qty: target - Math.floor(have) });
   }
   return cur;
+}
+
+/**
+ * [round 15] Morning: the strategy's special and emergency van (strategies with `special` / `emergency`; a no-op
+ * otherwise). Smart: score each plateable dish by the extra margin the board's shift earns — (its margin at the board
+ * price − its course's mean margin) × the plates it would gain, capped by what the shelf can make — skipping a dish
+ * that would be tired; +10% while the price sits inside the guests' leeway. Naive: the first main, +10%, every day.
+ */
+export function dailySpecial(content: ContentPack, s: GameState, strat: Strategy, step: Step): GameState {
+  if (s.phase !== "planning") return s;
+  let cur = s;
+  if (strat.emergency === "spam") {
+    for (const [ingredientId, qty] of emergencyPlan(content, cur).lines) cur = step(cur, { type: "EMERGENCY_ORDER", ingredientId, qty });
+  }
+  if (strat.special === "smart") {
+    const out = cur.menu.filter((m) => m.active && !platesWith(cur, content.dishes.find((d) => d.id === m.dishId)!)).map((m) => m.dishId);
+    if (out.length && cur.cash > 200_000) for (const [ingredientId, qty] of emergencyPlan(content, cur, out).lines) cur = step(cur, { type: "EMERGENCY_ORDER", ingredientId, qty });
+  }
+  if (!strat.special) return cur;
+  const active = cur.menu.filter((m) => m.active && !(cur.eightySixed ?? []).includes(m.dishId));
+  if (strat.special === "naive") {
+    const first = active.find((m) => content.dishes.find((d) => d.id === m.dishId)?.course === "main") ?? active[0];
+    return first ? step(cur, { type: "SET_SPECIAL", dishId: first.dishId, markup: 10 }) : cur;
+  }
+  const covers = expectedCovers(content, cur);
+  const share = platesPerGuest(content, cur);
+  const dishOf = (id: string) => content.dishes.find((d) => d.id === id)!;
+  const byCourse = new Map<string, typeof active>();
+  for (const m of active) byCourse.set(dishOf(m.dishId).course, [...(byCourse.get(dishOf(m.dishId).course) ?? []), m]);
+  let best: { dishId: string; markup: number; score: number } | undefined;
+  for (const m of active) {
+    const dish = dishOf(m.dishId);
+    const streak = runBefore(cur, m.dishId) + 1;
+    if (streak >= SPECIAL.tiredFrom) continue;
+    const course = byCourse.get(dish.course)!;
+    if (course.length < 2) continue;
+    const markup = m.price <= dish.suggestedPrice * (1 + SPECIAL.leeway) - 1 ? 10 : 0;
+    const margin = specialPrice(m.price, markup) - plateCost(content, dish);
+    const others = course.filter((x) => x !== m);
+    const meanOther = others.reduce((a, x) => a + x.price - plateCost(content, dishOf(x.dishId)), 0) / others.length;
+    const usual = (share.get(m.dishId) ?? 0) * covers;
+    const want = usual * specialBoost(streak);
+    const can = Math.min(want, platesWith(cur, dish));
+    const score = (can - usual) * (margin - meanOther) + Math.min(can, usual) * (margin - (m.price - plateCost(content, dish)));
+    if (!best || score > best.score) best = { dishId: m.dishId, markup, score };
+  }
+  return best && best.score > 0 ? step(cur, { type: "SET_SPECIAL", dishId: best.dishId, markup: best.markup }) : cur;
 }
 
 /** [round 10] Days between the decorator's purchases. */
@@ -337,6 +402,7 @@ export function runStrategyDay(content: ContentPack, state: GameState, strat: St
     s = followTips(content, s, strat, step);
     s = rotas(s, strat, step);
     s = buyTables(content, s, strat, step);
+    if (strat.special || strat.emergency) s = dailySpecial(content, s, strat, step);
   }
   if (s.phase === "planning" || s.phase === "service") s = playService(content, s, true, !!strat.typical);
   if (s.phase === "evening" || s.phase === "event") s = restock(content, s, strat, step);
@@ -382,6 +448,7 @@ export function playOne(content: ContentPack, seed: number, days: number, strat:
     s = followTips(content, s, strat, step);
     s = rotas(s, strat, step);
     s = buyTables(content, s, strat, step);
+    if (strat.special || strat.emergency) s = dailySpecial(content, s, strat, step);
     s = playService(content, s, true, !!strat.typical);
     if (s.phase === "evening" || s.phase === "event") s = restock(content, s, strat, step);
     if (s.phase === "evening") s = decorate(content, s, strat, step);

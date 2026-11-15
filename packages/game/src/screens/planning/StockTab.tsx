@@ -6,8 +6,14 @@ import { Stepper } from "../../components/Stepper";
 import { expectedCovers, restockLines, type StockNeed } from "./stockNeeds";
 import { forecastLine, wholeHave } from "../../lib/dayLoop";
 import { useSpendGuard } from "../../components/SpendGuard";
+import { Term } from "../../components/Term";
+import { content, EMERGENCY, emergencyLeft, emergencyPlan } from "../../sim";
 
-interface Props { game: GameState; send: (cmd: Command) => void; needs: StockNeed[]; /** Day 0: opening stock arrives at "Open", so nothing reads as short. */ opening?: boolean }
+interface Props {
+  game: GameState; send: (cmd: Command) => void; needs: StockNeed[]; /** Day 0: opening stock arrives at "Open", so nothing reads as short. */ opening?: boolean;
+  /** R15-A: offer the emergency van (planning, not in a daily challenge). */
+  rush?: boolean;
+}
 
 function Shelf({ days, age }: { days: number; age: number }) {
   const left = Math.max(0, days - age);
@@ -28,7 +34,7 @@ function restockCost(game: GameState, rows: StockNeed[]): number {
   return restockLines(game).reduce((a, [id, q]) => a + q * (unit.get(id) ?? 0), 0);
 }
 
-export function StockTab({ game, send, needs, opening = false }: Props) {
+export function StockTab({ game, send, needs, opening = false, rush = false }: Props) {
   const [qty, setQty] = useState<Record<IngredientId, number>>({});
   const [everything, setEverything] = useState(false);
   const rows = [...needs].sort((a, b) => (b.need > 0 ? 1 : 0) - (a.need > 0 ? 1 : 0) || a.name.localeCompare(b.name));
@@ -73,6 +79,7 @@ export function StockTab({ game, send, needs, opening = false }: Props) {
         <b>Orders arrive tomorrow morning</b>, not today — today's service uses what's in the larder now.
         The easiest habit: restock from the evening screen after each service.
       </p>
+      {rush && !opening && game.phase === "planning" && <RushPanel game={game} send={send} />}
       <table className="stocktable">
         <caption className="sr-only">The larder: what you have, what the next service needs, and your order</caption>
         <thead>
@@ -125,6 +132,34 @@ export function StockTab({ game, send, needs, opening = false }: Props) {
         <button className="btn btn--green" disabled={basket === 0} onClick={place}>Place order</button>
       </div>
       <p className="xs faint">“Next service” is a rough guess: the busiest recent day, one main per guest plus some starters, sides, desserts and drinks. Prices shown are base prices; seasonal discounts apply at checkout. Fresh food spoils — don't over-order the short-life stuff.</p>
+      {dialog}
+    </div>
+  );
+}
+
+/**
+ * R15-A: "Need it tonight?" — sim-core's emergency plan (tonight's shortfall, scaled to the van's room) as one order
+ * that arrives before opening, with the premium said out loud. Hidden when nothing is short for tonight.
+ */
+function RushPanel({ game, send }: { game: GameState; send: (cmd: Command) => void }) {
+  const plan = emergencyPlan(content, game);
+  const left = emergencyLeft(game);
+  const { guard, dialog } = useSpendGuard(game);
+  if (!plan.qty && left === EMERGENCY.maxPortions) return null;
+  const names = plan.lines.map(([id, q]) => `${q} × ${content.ingredients.find((i) => i.id === id)?.name ?? id}`);
+  return (
+    <div className="callout callout--warn rush" data-testid="rush-panel">
+      <b>Need it tonight?</b>{" "}
+      {plan.qty ? (
+        <>An <Term id="emergency" inline>emergency order</Term> arrives before you open: {names.slice(0, 4).join(", ")}{names.length > 4 ? ` and ${names.length - 4} more` : ""}.
+          It costs <MoneyText pence={plan.premium} whole /> more than ordering ahead (+{Math.round(EMERGENCY.premium * 100)}%), and the van takes {EMERGENCY.maxPortions} portions a day{left < EMERGENCY.maxPortions ? ` (${left} left)` : ""}.
+          <div className="row row--wrap" style={{ marginTop: 6 }}>
+            <button className="btn btn--sm" data-testid="rush-order" onClick={() => guard(plan.cost, "This rush delivery", () => plan.lines.forEach(([ingredientId, qty]) => send({ type: "EMERGENCY_ORDER", ingredientId, qty })))}>
+              Rush it in · <MoneyText pence={plan.cost} whole />
+            </button>
+          </div>
+        </>
+      ) : <>The van has been: {EMERGENCY.maxPortions - left} portions came in this morning{left ? `, and there's room for ${left} more` : ", and it's full for today"}.</>}
       {dialog}
     </div>
   );

@@ -13,6 +13,8 @@ import { GROWN_UP_WORDS } from "./softDrinks";
 // ───────── types ─────────
 export const GOSSIP_REACTIONS = [
   "oneStar", "fiveStar", "rush", "quiet", "walkouts", "ranOut", "emptyLarder", "hire", "decor", "loan", "bigProfit", "loss", "closed", "bestDish", "incident", "critic",
+  // Round 15 (A): yesterday's special sold out, sold well, or has been on too long.
+  "specialSoldOut", "specialHit", "specialStale",
 ] as const;
 export type GossipReaction = (typeof GOSSIP_REACTIONS)[number];
 
@@ -44,6 +46,8 @@ export interface RivalData {
   personalities: RivalPersonality[];
   winningLine: Record<"you" | "them" | "level" | "none" | "forfeit", string>;
   clippingItem: { name: string; caption: string };
+  /** Round 15 (A): a post about her day's special when it sold out or sold well (any personality). */
+  specialPosts?: string[];
 }
 
 export interface RegularBeat {
@@ -143,6 +147,7 @@ export function validateVoices(v: Voices, dishIds: ReadonlySet<string>, district
     strings(p, `${at}.places`, x.places);
     for (const k of RIVAL_POST_KINDS) strings(p, `${at}.posts.${k}`, x.posts?.[k], 2);
   }
+  if (r.specialPosts !== undefined) strings(p, "rival.specialPosts", r.specialPosts, 6);
   words(p, "rival", r, VOICE_PLACEHOLDERS.rival);
 
   const rg = v.regulars;

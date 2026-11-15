@@ -43,6 +43,7 @@ import { withNewDishReview } from "@full-plate/content";
 import { eveningReviewText } from "../lib/reviewLines";
 import { oneThingTomorrow } from "../lib/tomorrow";
 import { eveningAdvice } from "../sim";
+import { specialNightLine } from "../lib/specialLine";
 
 /** Round 12 (A): tonight beat every earlier night (at least two of them, and tonight made money). */
 export function bestNightSoFar(history: readonly DayResult[], r: DayResult): boolean {
@@ -397,6 +398,7 @@ export function Evening({ game, result, onNext, onGoTo, onAct, nextLabel, send, 
             </table>
             <p className="xs faint" style={{ marginTop: 8 }}>
               Left on plates: <MoneyText pence={r.waste.plate} /> (already in food cost) · Tips for the team: <MoneyText pence={r.tips} /> (not your money) · Cash now: <MoneyText pence={game.cash} tone />
+              {/* R15-A */}{r.emergency && <> · This morning's rush delivery: <MoneyText pence={r.emergency.cost} /> for {r.emergency.qty} portions, <MoneyText pence={r.emergency.premium} /> of it the premium</>}
             </p>
           </details>
 
@@ -416,6 +418,8 @@ export function Evening({ game, result, onNext, onGoTo, onAct, nextLabel, send, 
             </div>
             <Worst game={game} r={r} />
           </div>
+          {/* R15-A: what the day's special did, in one honest line */}
+          {r.special && <p className="card special-night small" data-testid="special-night"><Icon name="stars" size={18} /> {specialNightLine(r, (id) => dishName(content, id))}</p>}
 
           {happened.length + decorNight.length > 0 && (
             <Panel title="What happened today" sub={`${happened.length + decorNight.length} thing${happened.length + decorNight.length === 1 ? "" : "s"}`}>
@@ -449,7 +453,7 @@ export function Evening({ game, result, onNext, onGoTo, onAct, nextLabel, send, 
                   <div key={i} className="review">
                     <span className="review__icon" title={SOURCE[rv.source].label} aria-hidden="true">{SOURCE[rv.source].icon}</span>
                     <div>
-                      <div className="row"><Stars rating={rv.rating} size={14} /><span className="review__src">{SOURCE[rv.source].label}{rv.dishId ? ` · ${dishName(content, rv.dishId)}` : ""}</span></div>
+                      <div className="row"><Stars rating={rv.rating} size={14} /><span className="review__src">{SOURCE[rv.source].label}{rv.dishId ? ` · ${dishName(content, rv.dishId)}${rv.dishId === r.special?.dishId ? " (today's special)" : ""}` : ""}</span></div>
                       <div className="review__text">“<TermText text={reviewWords[i] ?? rv.text} />”</div>
                     </div>
                   </div>

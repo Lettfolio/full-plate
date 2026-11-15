@@ -475,6 +475,8 @@ export interface KitchenTicket {
   platedAtTick?: number;
   /** [round 3 review] Service tick the hands-on human picked this ticket up (PLAYER_CLAIMED); chefId is the human's. */
   claimedAtTick?: number;
+  /** [round 15] A plate of today's special (GameState.special): the specials board takes a little longer (SPECIAL.prepMult). */
+  special?: boolean;
 }
 
 export interface Review {
@@ -512,6 +514,10 @@ export interface DayResult {
   freshnessMean?: number;
   /** [round 10] Decorating tonight (fittings, tired items). Absent when nothing changed. */
   decor?: DayDecor;
+  /** [round 15] What today's special did (absent on a day without one). */
+  special?: DaySpecial;
+  /** [round 15] This morning's same-day emergency delivery (absent when none was bought). */
+  emergency?: DayEmergency;
   /** [round 2] incidents that happened today and how they went. */
   incidents?: IncidentSummary[];
   /** [round 2] roles the owner covered today; drives the "hire someone" lesson in the evening copy. */
@@ -668,7 +674,51 @@ export interface GameState {
   // ── round 10 ──
   /** [round 10] Decorating (decor.ts). Absent until the first purchase: the starter kit. */
   decor?: DecorState;
+  // ── round 15 (opt-in day rules; absent in a game that never uses them) ──
+  /**
+   * [round 15] The day's special (SET_SPECIAL, special.ts). It applies only while `day` is today; the record is kept
+   * after that so tomorrow's pick can count the run (`streak`). Absent until the first special is named.
+   */
+  special?: TodaySpecial;
+  /** [round 15] Today's same-day emergency deliveries (EMERGENCY_ORDER): portions and pence so far. Dropped each morning. */
+  emergency?: { day: number; qty: number; cost: Pence; premium: Pence };
 }
+
+// ───────────────────────── round 15: the day's special, the emergency order ─────────────────────────
+/** [round 15] GameState.special. */
+export interface TodaySpecial {
+  /** The day it is the special for. */
+  day: number;
+  dishId: DishId;
+  /** Specials-board price over the menu price, in whole per cent (0 or SPECIAL.markups). */
+  markup: number;
+  /** Days in a row this dish has been the special, today included (1 = fresh). */
+  streak: number;
+}
+
+/** [round 15] DayResult.special: one honest line in the evening. */
+export interface DaySpecial {
+  dishId: DishId;
+  streak: number;
+  markup: number;
+  /** Plates of it paid for, its takings and its margin over base food cost (as DayResult.perDish). */
+  sold: number;
+  revenue: Pence;
+  margin: Pence;
+  /** Its mean plates sold on recent ordinary open days (no special on it), when there are any. */
+  usual?: number;
+  /** It ran out during service. */
+  soldOut: boolean;
+  /** Popularity points it moved tonight (sell-out buzz, a slow night, a stale board). */
+  nudge: number;
+  /** "fresh" (boosted), "tired" (smaller boost), "stale" (no boost, the regulars sigh). */
+  board: "fresh" | "tired" | "stale";
+  /** It couldn't be plated when the doors opened (so it did nothing). */
+  off?: boolean;
+}
+
+/** [round 15] DayResult.emergency. */
+export interface DayEmergency { qty: number; cost: Pence; premium: Pence }
 
 /** [round 3] A footfall multiplier entry (GameState.footfallMods). */
 export interface FootfallMod { mult: number; daysRemaining: number; source?: string }
@@ -862,7 +912,12 @@ export type Command =
   /** Freshen up a slot's worn or tired item (its refresh cost): like new again, no fitting day. */
   | { type: "REFRESH_DECOR"; slot: DecorSlot }
   /** [round 11] Once: the bank lends a staffless Normal/Hard owner a first wage (bank.ts STARTER_LOAN). */
-  | { type: "STARTER_LOAN" };
+  | { type: "STARTER_LOAN" }
+  // round 15 — opt-in day rules (special.ts)
+  /** Planning: name a menu dish as today's special (null = no special today); `markup` per cent on the board (0 or 10). */
+  | { type: "SET_SPECIAL"; dishId: DishId | null; markup?: number }
+  /** Planning: a same-day delivery at a premium (EMERGENCY.premium), capped at EMERGENCY.maxPortions a day. */
+  | { type: "EMERGENCY_ORDER"; ingredientId: IngredientId; qty: number };
 
 // ───────────────────────── events (sim → UI) ─────────────────────────
 export type SimEvent =

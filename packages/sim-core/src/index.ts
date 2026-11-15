@@ -190,3 +190,12 @@ export { INSOLVENCY_DAYS, MAX_PRICE, STOCK_OVERDRAFT_LIMIT } from "./constants";
 export { reviewText, roughNight, ROUGH_NIGHT_RATING } from "./systems/reputation";
 /** [round 11] The one pounds formatter (money.ts); the game's lib/format.ts re-exports it. */
 export { formatPence, formatPounds, MINUS, type MoneyFormatOptions } from "./money";
+/**
+ * [round 15] Opt-in day rules (special.ts): the day's special (SET_SPECIAL) and the same-day emergency order
+ * (EMERGENCY_ORDER). Unused, they change nothing.
+ */
+export {
+  activeSpecial, boardOf, emergencyCost, emergencyLeft, emergencyPlan, platesWith, priceToday, runBefore, specialBoost, specialPrice,
+  usualSales, type Board,
+} from "./special";
+export { EMERGENCY, SPECIAL } from "./constants";

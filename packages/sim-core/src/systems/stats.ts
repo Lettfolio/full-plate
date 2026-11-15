@@ -12,6 +12,7 @@ import type { Rng } from "../rng";
 import type { ContentPack, DayDishLine, DayResult, DishId, GameState, IncidentSummary, MenuItem, ServiceTally } from "../types";
 import { round2, tallyOf } from "../util";
 import { rosterGaps, type SystemResult } from "./system";
+import { dayEmergency } from "../special";
 
 type DishTally = ServiceTally["dishes"][string];
 
@@ -86,6 +87,7 @@ export function buildDayResult(state: GameState): DayResult {
   const vat = t.vat ?? 0;
   const incidentCosts = Math.round(tally.incidentCosts ?? 0);
   const { best, worst } = bestAndWorst(tally.dishes);
+  const emergency = dayEmergency(state);
   const incidents: IncidentSummary[] = (state.incidents ?? [])
     .filter((i) => i.resolution)
     .map((i) => ({ kind: i.kind, resolution: i.resolution!, outcome: i.outcome ?? "" }));
@@ -121,6 +123,9 @@ export function buildDayResult(state: GameState): DayResult {
     freshnessMean: tally.plates ? round2((tally.freshnessSum ?? 0) / tally.plates) : 0,
     ...(t.closed ? { closed: true } : {}),
     ...(t.decor ? { decor: t.decor } : {}),
+    // Round 15: the day's special and the emergency van (absent on days without them).
+    ...(t.special ? { special: t.special } : {}),
+    ...(emergency ? { emergency } : {}),
   };
 }
 

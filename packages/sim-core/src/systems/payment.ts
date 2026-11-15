@@ -30,6 +30,7 @@ import { frontCharm, type SystemResult } from "./system";
 import { vipVerdict } from "./incidents";
 import { dilationOf } from "./station";
 import { decorEffects } from "../decor";
+import { priceToday } from "../special";
 
 export interface SatisfactionInputs {
   quality: number;   // mean plate quality 0-100
@@ -97,7 +98,8 @@ export function plateWasteOf(foodCost: number, satisfaction: number): number {
  */
 export function platePrices(content: ContentPack, state: GameState, c: Customer): number[] {
   if (c.comped) return c.order.map(() => 0);
-  if (!c.setMenu) return c.order.map((id) => state.menu.find((m) => m.dishId === id)?.price ?? 0);
+  // Round 15: priceToday is the menu price, or today's special at its board price.
+  if (!c.setMenu) return c.order.map((id) => (state.special ? priceToday(state, id) : state.menu.find((m) => m.dishId === id)?.price ?? 0));
   const weights = c.order.map((id) => Math.max(1, findDish(content, id)?.suggestedPrice ?? 1));
   const total = weights.reduce((a, b) => a + b, 0) || 1;
   return weights.map((w) => (c.spend * w) / total); // sums to the party's bill

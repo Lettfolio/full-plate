@@ -231,3 +231,13 @@ CANCEL_ORDER rounds a partial refund down (order 2, cancel 1 no longer beats buy
 the others; an old settings object without it loads as "auto", anything else unknown as "auto". Nothing in a save
 changes. `public/assets/theme-boot.js` only READS that key before the first paint (scoped key first, then the
 unscoped one a not-yet-migrated page still has); it never writes.
+
+## Round 15 — A: the day's special and the emergency order
+
+New optional state, all absent in a game that never uses them (so such a save is byte-identical to master's):
+`GameState.special` `{ day, dishId, markup, streak }` (kept after its day so tomorrow's run can be counted),
+`GameState.emergency` `{ day, qty, cost, premium }` (dropped each morning), `KitchenTicket.special` (a plate of the
+special), `DayResult.special` and `DayResult.emergency`. All are in sim-core's `validate.ts` schema (bounded), so a
+save file, the account copy and the device cache accept them; save version stays 1. New corpus file
+`r15-owner-special-d8.json.gz` (a special on the board, a rush delivery in, past specials in the history); every
+older corpus save still loads and plays (`corpus.test.ts`).

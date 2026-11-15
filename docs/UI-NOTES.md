@@ -2884,3 +2884,64 @@ One new row (Appearance). Nothing animates on a theme change and nothing makes a
 - The illustrations (title shopfront, goal explainer, the plate) keep their own colours: they are pictures.
 - The Today card's "Today" kicker is hidden in the phone strip (each row is a card of its own there).
 - The Friends card's Hide wrap (R14-10) and the 640×400 Decorate tab were verified, not changed.
+
+## Round 15 — A: a decision every day (the day's special and the emergency order)
+
+Round 14 said days 6–30 needed a sim lever. Two opt-in sim rules (sim-core `src/special.ts`; SIM-NOTES "Round 15 — A")
+and the screens that use them.
+
+### On screen
+- **Today card** (`components/TodayCard.tsx`, lazy, with `lib/special.ts`): from Day 2 on an owner's planning
+  morning, "Today's special" comes first: up to three dish chips (`role="radio"`, 44 px, one thumb) plus **None**,
+  ranked by `specialPicks` with one "why today" line (a regular's VIP order, an ingredient on its last day, slow sales
+  yesterday, the best margin on the mains, in season, and "a busy Saturday" / "extra people about" from the calendar
+  and event footfall). Warnings in the same slot: a tired (third day) or stale (fourth+) board, or too few plates in the
+  larder ("it would sell out early"). Once picked: "day N on the board" and the board price — **Menu price £x** or
+  **Board +10% · £y** (offered while her price isn't already over the guests' leeway). Hidden in a daily challenge
+  (the challenge scores the plain game; D's sweeps are untouched) and, like the card, in a career.
+- **Menu tab**: a green "Today's special (+10%)" pill on the dish's row.
+- **The "nothing can be cooked" stop** (F, R14): a real third choice first — **Rush a delivery in and open · £x**
+  (sim-core `emergencyPlan` for the dishes at risk, scaled to the van's room; the text says how many portions and that
+  the van takes 120 a day). F's "Restock for tomorrow and close today", "Change the menu" and "Open anyway" stay.
+- **Stock warning** (morning): "Rush some in for today · £x" beside the one-tap order for tomorrow; its line now says
+  tonight cooks from the shelf "unless you pay extra for an emergency order" (glossary term).
+- **Stock tab**: "Need it tonight?" — the plan's lines, the premium in pounds and per cent, the van's room left, one
+  button through the usual spend guard; afterwards "The van has been: N portions…".
+- **Evening**: one honest line under Best/Worst dish — "Today's special, the Fish & chips: sold 18, against about 11
+  on an ordinary day (£64 over its food cost, at +10%)." plus "People noticed it sell out" / "Not many takers" /
+  "Too many days in a row" when the sim moved popularity; "never made it onto the board" when the larder couldn't make
+  one. A review of the special says "(today's special)". The sums' footnote names the morning's rush delivery and its
+  premium.
+- **Voices** (new keys only): gossip `specialSoldOut` (replaces "ran out" when the sold-out dish was the special and
+  sold ≥ 6), `specialHit` (≥ 1.5× its usual), `specialStale`; the rival's `specialPosts` (any personality, after a
+  sell-out or a hit, not on a bad night); a VIP row says "It's today's special too."
+- **Glossary**: `special`, `emergency` (emergency order).
+
+### Paths
+Owner-only: the special and the van act on the player's own restaurant (`GameState`), including the flagship in
+Empire and the Stars restaurant (set-menu/tasting guests order the set and ignore the board). Empire sites are
+sim-empire aggregates with no dish-level menu, so there is no group-wide special. Career: the AI owner never uses
+either; the handover starts without them. Daily challenge: hidden (above).
+
+### Left out
+- The mid-service "runner" call: it would need a service-screen control in B's `Service.tsx` and a delayed-delivery
+  tick hook; not done cleanly this round.
+- Planning commands aren't autosaved until the phase changes (as before for every planning command): a reload in the
+  morning forgets an unsent special or a rush order — and refunds it, since cash and stock revert together.
+
+### Numbers
+- Main chunk 165.08 → **167.06 kB** (+1.98: Planning's rush choice, StockWarning's button, the Menu pill, two
+  glossary terms, the sim door's exports, the help scroll). Lazy: TodayCard 4.27 → 9.90 kB (+0.87 kB css), StockTab
+  5.77 → 7.15, Evening 31.27 → 32.37, voicesData 59.97 → 62.05, sim-core 141.22 → 149.38.
+- Tests: sim-core `round15.special` 17, game `round15.a` 11 (all packages 1,697; `round11.loading`'s two crash-page
+  tests fail on master `8eb6b8e` too in this environment).
+- Type audit normal and large: 129 screens each, 0 text < 13 px, 0 errors, within baseline.
+- Probe (two full runs): `clipped` and `notAtTop` 0 everywhere. The first run had `notAtTop` 1 on upright phones
+  (`14-planning-help`: after the Decorate walk, opening "What do I do?" left the page part-scrolled because the
+  morning card is taller); opening the help now scrolls to the top. Raised to the higher of the two runs, all from the
+  taller Today card and stock warning: `covered` on desktop/tablet (the special's chips and the rush button passing
+  under the status bar in the scrolled menu-matrix and Empire map shots) 1280 5→14 / large 8→23, 1024 12→16 / 13→17,
+  768 33→45 / 31→38; `underBar` (chips below the dock at capture, reachable by scrolling) 844×390 22→34 / 15→31,
+  1280 large 31→37, 1024 large 9→13. The better counts were left as they were.
+- Playtest: `scratchpad/r15a/playtest.mjs` on the built dist, 390×844 touch and 1024×768 touch, shots in
+  `scratchpad/shots/r15/A/`, 0 page errors.

@@ -599,3 +599,45 @@ Run: `pnpm --filter @full-plate/sim-core headless -- --content ../content/src/in
 
 ### Tests
 `test/round11.bank.test.ts` (16): countdown fields and CASH_LOW payload, the Cosy quiet case, running costs and the 3-day floor (and the first-chef floor), Normal vs Cosy hire rule against HIRE, starter loan (amount, loan maths, once, save round-trip, refusals: staff, Cosy, service, too deep), broke → loan → hire, old-save byte stability, `starterChef` (who, no fee, RNG, goal, determinism), headless warnings, mood-reason sign, `roughNight`.
+
+## Round 15 — A: opt-in day rules (the day's special, the emergency order)
+
+`src/special.ts`, constants `SPECIAL` and `EMERGENCY`. Neither rule does anything until used: every hook returns its
+input (same object, no RNG draw) when `GameState.special` is absent or not today's, and `GameState.emergency` exists
+only on a day the van came. Proof: `test/round15.special.test.ts` pins serialised-state hashes taken on master
+`8eb6b8e` (fixture pack: typical ×2, balanced, learner at 60 days, and a mid-service snapshot with its RNG state);
+the game's `round15.a.test.tsx` repeats it on the real pack. Balance rows below are unchanged to the seed.
+
+**SET_SPECIAL** `{ dishId | null, markup? }` (planning; an active menu dish; markup 0–15 %, the UI offers 0 or 10):
+- Order weight ×1.5 inside its course (`dishWeight` with `Offered.boost`): a shift, not extra guests (entry is
+  unchanged apart from the board price feeding the expected spend).
+- Board price = menu price + markup, to 10p (`specialPrice`); guests forgive 5 % over suggested on it (`leeway`).
+  Takings use it (`offeredDishes` hands out the priced item; `platePrices` → `priceToday`).
+- Its tickets carry `special: true` and cook ×1.25 (`cookTicks(…, mult)`, only when given).
+- Run length (`runBefore`, from DayResult.special): day 3 "tired" ×1.25, day 4+ "stale" ×1 and −0.5 popularity.
+  Sold out (≥ 6 sold) +0.5; slow (< 60 % of what its usual share of the guests would sell tonight, that being ≥ 3) −0.5 — so a quiet night isn't blamed on the special. Folded in through `popularityBonus` by
+  `specialSystem`, an evening system before ReputationSystem that also writes `DayResult.special` (sold, takings,
+  margin, `usual` = mean of its recent ordinary open days, soldOut, nudge, board, off).
+
+**EMERGENCY_ORDER** `{ ingredientId, qty }` (planning, not before the first service): stock added now (batch dated
+today, cost per portion including the premium, so food cost and waste carry it), +45 % over the usual price, at most
+120 portions a day across all lines; the supplier's credit rule as ORDER_STOCK. `emergencyPlan(content, state,
+dishIds?)` is tonight's forecast shortfall scaled to the van's room (the UI's one-tap order). `DayResult.emergency`
+`{ qty, cost, premium }`.
+
+### Balance (real pack, 200 seeds × 365 days, normal)
+| strategy | master | Round 15 A |
+|---|---|---|
+| typical | 90.0 % | **90.0 %** |
+| balanced | 98.5 % | **98.5 %** |
+| cheap | 68.0 % | **68.0 %** |
+| premium | 99.0 % | **99.0 %** |
+| nohire | 0 % | **0 %** |
+| learner | 98.0 % | **98.0 %** |
+| decorator | 88.0 % | **88.0 %** |
+| special-smart (typical + a scored, rotated special at +10 % when the price allows; van for a dish the larder can't make) | — | **93.5 %** (+3.5) |
+| special-naive (typical + the first main at +10 % every day) | — | **87.0 %** (−3.0: it goes stale) |
+| emergency-spam (typical that never orders ahead, fills from the van each morning) | — | **0 %** (5.7 covers a day) |
+
+Tuning on the way: boost 1.7 / leeway 10 % gave smart 95.5 % and naive 86 %; boost 1.5 alone still 95.5 %; leeway 5 %
+brought smart to 93.0 %; judging "slow" against tonight's guests (not a plain average) made it 93.5 % (naive unchanged at 87.0 %).

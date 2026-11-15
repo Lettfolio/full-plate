@@ -21,6 +21,7 @@ import {
   SKILL_QUALITY_SLOPE,
   SPEED_TICKS_BASE,
   SPEED_TICKS_SLOPE,
+  SPECIAL,
 } from "../constants";
 import type { Rng } from "../rng";
 import type { ContentPack, Customer, DishDef, GameState, HandsOnStation, KitchenTicket, ServiceTally, SimEvent, Staff } from "../types";
@@ -134,8 +135,9 @@ export function cookTicksExact(dish: DishDef, speed: number): number {
  * Whole ticks for one ticket. Fractions are dithered per ticket id (deterministic, no RNG), so a cook who is 30%
  * faster really is 30% faster on average even for one-tick dishes.
  */
-export function cookTicks(dish: DishDef, speed: number, ticketId = "", focus = 1): number {
-  const exact = cookTicksExact(dish, speed) / Math.max(0.1, focus);
+export function cookTicks(dish: DishDef, speed: number, ticketId = "", focus = 1, mult?: number): number {
+  // Round 15: `mult` (today's special, SPECIAL.prepMult) only when given, so every other plate's arithmetic is unchanged.
+  const exact = (mult === undefined ? cookTicksExact(dish, speed) : cookTicksExact(dish, speed) * mult) / Math.max(0.1, focus);
   const whole = Math.floor(exact);
   return Math.max(1, whole + (dither(ticketId) < exact - whole ? 1 : 0));
 }
@@ -179,7 +181,7 @@ export function assignTickets(
     if (orphan) return { ...t, chefId: cook.id };
     // A remake's time is set by the incident (the chef drops everything for it).
     if (t.remakeOf !== undefined) return { ...t, chefId: cook.id };
-    return { ...t, chefId: cook.id, ticksRemaining: cookTicks(dish, cook.speed, t.id, cook.focus) + (cook.passDelay ?? 0) };
+    return { ...t, chefId: cook.id, ticksRemaining: cookTicks(dish, cook.speed, t.id, cook.focus, t.special ? SPECIAL.prepMult : undefined) + (cook.passDelay ?? 0) };
   });
 }
 

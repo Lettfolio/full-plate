@@ -196,6 +196,21 @@
       "A proper review for {restaurant} in the paper this morning. Clive Halfway is furious it wasn't him.",
       "The critic's column on {restaurant} is out. Somebody in the kitchen has already highlighted the nice bits.",
       "{restaurant} is in the paper. The critic's opinion is printed below, in small, serious letters."
+    ],
+    "specialSoldOut": [
+      "{restaurant} chalked the {dish} up as yesterday's special and it was gone before closing. The board has been wiped. The queue has not forgotten.",
+      "Sold out: the {dish} at {restaurant}, yesterday's special. Several people are now describing it to people who didn't get any, which is a kind of cruelty.",
+      "The specials board at {restaurant} said {dish} yesterday. By the evening it said nothing at all, because there wasn't any left."
+    ],
+    "specialHit": [
+      "Yesterday's special at {restaurant}: the {dish}. It outsold itself on an ordinary day by a distance. Somebody knows how to write on a chalkboard.",
+      "A tip from the {district} lunch crowd: watch the specials board at {restaurant}. Yesterday it was the {dish}, and it went fast.",
+      "{restaurant} put the {dish} on the board yesterday and people actually read the board. In this economy."
+    ],
+    "specialStale": [
+      "Is the {dish} still the special at {restaurant}? Asking for a regular who can now recite it.",
+      "Day after day, the same special at {restaurant}: the {dish}. It's less a special now and more a fixture.",
+      "Overheard on {district}: \"Let me guess the special at {restaurant}.\" They guessed. It was the {dish}. Again."
     ]
   },
   "rival": {

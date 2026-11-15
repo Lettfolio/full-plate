@@ -71,6 +71,9 @@ export const {
   shiftCost,
 } = sim;
 
+// ── round 15 (A): the day's special and the emergency van (opt-in sim rules, sim-core special.ts) ──
+export const { activeSpecial, boardOf, emergencyLeft, emergencyPlan, platesWith, runBefore, specialBoost, specialPrice, usualSales, SPECIAL, EMERGENCY } = sim;
+
 // ── round 6: the evening's one tip ──
 export const { eveningAdvice, adviceTextOf, fillAdvice, actionWords } = sim;
 // R7-B: the Staff tab's week strip and the GameOver cause read the round-5 rota rule (pure, no new sim rules).
