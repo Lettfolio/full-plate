@@ -142,3 +142,43 @@ describe("Round 15 review: how the two compose", () => {
     expect(plain.history.at(-1)!.special?.comped).toBeUndefined();
   });
 });
+
+describe("Round 15 review: attacks on the calls", () => {
+  const opened = (seed = 9, days = 8) => send(playOne(K, seed, days, STRATEGIES.typical, "normal").final!, { type: "START_SERVICE" });
+  /** Refused = nothing but the log changed. */
+  const rejected = (s: GameState, cmd: Command) => { const r = applyCommand(K, s, cmd).state; return serialize({ ...r, log: [] }) === serialize({ ...s, log: [] }); };
+
+  it("forged ids, a second comp, push/ease to dodge the cooldown, someone already on, outside service: all refused", () => {
+    let s = run(opened(), 40);
+    for (const cmd of [
+      { type: "MANAGER_CALL", call: "comp", customerId: "nobody" },
+      { type: "MANAGER_CALL", call: "home", staffId: "ghost" },
+      { type: "MANAGER_CALL", call: "callin", staffId: s.staff.find((x) => x.rota.some(Boolean))!.id },
+      { type: "MANAGER_CALL", call: "teleport" },
+    ] as Command[]) expect(rejected(s, cmd), JSON.stringify(cmd)).toBe(true);
+    s = send(s, { type: "MANAGER_CALL", call: "push" });
+    expect(rejected(s, { type: "MANAGER_CALL", call: "ease" })).toBe(true); // one kitchen family, one cooldown
+    expect(rejected(s, { type: "MANAGER_CALL", call: "push" })).toBe(true);
+    const plan = playOne(K, 9, 3, STRATEGIES.typical, "normal").final!;
+    expect(rejected(plan, { type: "MANAGER_CALL", call: "push" })).toBe(true);
+  });
+
+  it("the same table can't be comped twice; at most 12 calls a night", () => {
+    let s = run(opened(4, 12), 30);
+    let comped: string | undefined;
+    for (let i = 0; i < 80 && s.phase === "service" && !comped; i++) {
+      const o = callOffers(K, s).find((x) => x.kind === "comp" && !x.why);
+      if (o) { s = send(s, { type: "MANAGER_CALL", call: "comp", customerId: o.ref! }); comped = o.ref; } else s = tick(K, s).state;
+    }
+    if (comped) {
+      s = { ...s, calls: { ...s.calls!, ready: {} } }; // cooldown gone: still no second comp for that table
+      expect(rejected(s, { type: "MANAGER_CALL", call: "comp", customerId: comped })).toBe(true);
+    }
+    // the night's cap
+    let t = run(opened(5, 12), 20);
+    const log = Array.from({ length: 12 }, (_, i) => ({ tick: i, kind: "push" as const, text: "x", cost: 0 }));
+    t = { ...t, calls: { day: t.day, ready: {}, log } };
+    expect(callOffers(K, t).every((o) => o.why === "That's enough calls for one night.")).toBe(true);
+    expect(rejected(t, { type: "MANAGER_CALL", call: "push" })).toBe(true);
+  });
+});

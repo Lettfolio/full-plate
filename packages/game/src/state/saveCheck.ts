@@ -23,6 +23,7 @@ import {
 import type { CustomDish } from "../lib/customDish";
 import { decodeSave, type Loaded } from "./save";
 import { BRAND_RE } from "../lib/brandCode";
+import { MILESTONE_IDS } from "../lib/milestones";
 import { FORK_DAY, QUICK_FORK_DAY, type PathMeta } from "./paths";
 import { CHUNK_SIZE, MAX_CHUNKS, MAX_PACKED, type CloudHeader } from "./saveStore";
 
@@ -142,13 +143,21 @@ export interface CheckedLoaded extends Loaded { repairs?: string[] }
 export function validateLoaded(l: Loaded): CheckedLoaded {
   const repairs: string[] = [];
   const game = validateGameState(l.game);
-  const { career, empire, stars, ...rest } = l.meta;
+  // Round 15 review: the book is checked on its own (below), so a damaged one can't refuse the whole save
+  const { career, empire, stars, milestones: book0, ...rest } = l.meta;
   const meta = metaSchema(rest, "meta") as PathMeta;
+  if (book0 !== undefined) meta.milestones = book0;
   if (meta.brand !== undefined && !BRAND_RE.test(meta.brand)) delete meta.brand;
   if (meta.milestones !== undefined) {
     const book = tryCheck(milestonesSchema, meta.milestones, "meta.milestones") as PathMeta["milestones"] | null;
     if (book) meta.milestones = book;
     else { delete meta.milestones; repairs.push("The book of firsts was damaged, so it starts again from what the game remembers."); }
+    // Round 15 review: a book that is ahead of the game (a day not played yet) or names milestones the game doesn't
+    // have was written by hand; it starts again from the history (so no reward unlocks from it).
+    const m = meta.milestones;
+    if (m && (m.day > game.day || Object.entries(m.got).some(([id, [d]]) => !MILESTONE_IDS.includes(id) || d > game.day))) {
+      delete meta.milestones; repairs.push("The book of firsts didn't match this game, so it starts again from what the game remembers.");
+    }
   }
   if (career) meta.career = validateCareerState(career);
   if (empire) meta.empire = validateEmpireState(empire);

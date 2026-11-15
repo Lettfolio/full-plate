@@ -167,3 +167,28 @@ describe("Round 15 review: A's reload-mid-morning note", () => {
     expect(qty(back.game)).toEqual(qty(em.game!));
   });
 });
+
+describe("Round 15 review: a forged book of firsts", () => {
+  it("a book ahead of the game or naming unknown milestones is dropped with a note; rewards follow it", async () => {
+    const { validateLoaded } = await import("../state/saveCheck");
+    const { encodeSave } = await import("../state/save");
+    const { unlocked } = await import("../lib/milestoneRewards");
+    const g = corpusApp().game!;
+    const memo = (got: Record<string, [number, string]>, day = g.day - 1) =>
+      ({ v: 1, seed: g.seed, day, from: 0, got, c: { covers: 0, revenue: 0, open: 0, mine: 0, dish: {} }, run: { prof: 0, full: 0 }, rec: {} });
+    const all = Object.fromEntries(MILESTONES.map((m) => [m.id, [g.day - 1, "x"] as [number, string]]));
+    const real = validateLoaded(decodeSave(encodeSave(g, { ...initialMeta("owner"), milestones: memo({ first_night: [1, "a night"] }) as never })));
+    expect(real.meta.milestones?.got.first_night).toBeDefined();
+    for (const bad of [memo(all, g.day + 5), memo({ ...all, rave_night: [g.day + 30, "future"] }), memo({ made_up: [1, "x"] })]) {
+      const l = validateLoaded(decodeSave(encodeSave(g, { ...initialMeta("owner"), milestones: bad as never })));
+      expect(l.meta.milestones).toBeUndefined();
+      expect(l.repairs?.join(" ")).toMatch(/book of firsts/);
+      expect(unlocked(l.meta.milestones)).toEqual([]);
+    }
+    // huge strings and a million entries are refused by D's schema (dropped with the "damaged" note)
+    const huge = validateLoaded(decodeSave(encodeSave(g, { ...initialMeta("owner"), milestones: memo({ first_night: [1, "y".repeat(100_000)] }) as never })));
+    expect(huge.meta.milestones).toBeUndefined();
+    const many = validateLoaded(decodeSave(encodeSave(g, { ...initialMeta("owner"), milestones: memo(Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`m${i}`, [1, "x"]]))) as never })));
+    expect(many.meta.milestones).toBeUndefined();
+  });
+});
