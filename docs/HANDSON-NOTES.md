@@ -636,3 +636,48 @@ board → chop → "Cook it in the oven"), `iter5/` (owner "On the floor" jump-i
 - Guests walking in still take a few seconds at 1× along the aisles; at 4× the sim can seat and serve a party before
   its sprites arrive (as before, slightly more often).
 - The `drawPeople` list allocates a few closures a frame (≤ 6); everything else per frame is as before.
+
+## Round 15 — F: skill levels, streaks, the breakdown, practice
+
+`src/levels.ts` (new), opt-in through `SessionOptions.level` (0 Trainee, 1 Line, 2 Head). **Without a level nothing
+here runs**: the session has no `rhythm`, no `opts.level`/`modSeed`, the R3–R14 carry limits, windows, judging and
+RNG draws, so the R13 golden scores (chef 437 / server 361 / bar 647) are unchanged and a live co-op guest's shift is
+exactly as before. The game passes a level for every solo shift and never for a live co-op one.
+
+| | Trainee | Line | Head |
+|---|---|---|---|
+| cook band / chop window | ×1 / ×1 | ×0.82 / ×0.86 | ×0.68 / ×0.74 |
+| pour slope (quality lost per unit off the line; was 4) | 4 | 4.6 | 5.2 |
+| full speed bonus: chef ticket age / server plate on the pass (was 30 / 8 s) | 30 / 8 | 26 / 7 | 22 / 6 |
+| mods (share of slips) | — | 30 % | 42 % |
+| chef: garnish tap at the pass (`GARNISH_SECS` 1.3 s, ±12 %) | — | yes | yes |
+| chef: a second pan (`pairFor`: the next open ticket for the same pan and mod) | — | — | yes |
+| bar: layered pours (two lines; `TOP_UP_WAIT` 2.5 s) | — | — | half the drinks |
+| trays: server / bar | 3 / 2 | 3 / 2 | 4 / 3 |
+| practice fixture busy: chef / server, bar | 0.75 / 1 | 0.85 / 1.2 | 1 / 1.4 |
+
+**Mods** are a pure function of `(modSeed, ticket id)` (`hash32`, FNV-1a), never an RNG draw: chef — "no onions /
+cheese / nuts": the chop gets four marks, one red (`a.skip`); passing it is right, chopping it (`marked = −2`) sends
+the dish at 55 % execution. Server — "nut-free": with empty hands the pickup takes only that plate; on a tray with
+anything else it is `crossed` (speed bonus 0, a wrong mod). Bar — "small" / "large": the glass's own line (0.5 / 0.9).
+Slips show a red "!" before a modded dish; the prompt, the carried label and the widget name the mod.
+
+**Bounds** (what reaches the sim): `PLATE_COOKED.quality` = execution × the dish's ceiling as before; the garnish and
+a wrong mod only multiply execution down; speed bonuses stay 0..1; a pair's drop costs both dishes' food (the same
+rule per dish); payments, clears and drops are unchanged. Combo points (2 × the streak, at most 20 a ticket) change
+only the shift's points; the star bars scale per role and level (`LEVEL_STAR_SCALE`) and the career sim clamps stars
+to 0..3 and plates to 15 as before.
+
+**Rhythm** (`session.rhythm`): a clean ticket — a plate or drink with no wrong mod, not late (speed bonus ≥ 0.15 for a
+cook, ≥ 0.35 for a served plate) and in time (execution ≥ 0.8, a pour ≥ 0.75) — adds to the streak; anything else
+resets it and counts one of late / mod / drop / timing, said in five words or fewer (`MISS_TEXT`, a test counts) on
+the canvas banner. Milestones (5, 10, 15 …) cheer. The desktop HUD's role pill becomes "STREAK n"; the phone strip
+shows "×n" under the points. `summarise` adds "Best streak" and "What cost you" lines, `level`, `breakdown`, and the
+tip becomes `tryNext` (mods first, then late, then the old coaching tip).
+
+**Mechanics met first** (`mechanicNow`: skip, garnish, pair, size, layer, allergy) — the game slows the whole shift and
+the restaurant to 0.4× while one runs for the first time on this device and names it in one line.
+
+Bot: never presses the red mark, taps the garnish, presses again to top up. Tests: `test/levels.test.ts` (mechanics,
+bounds, five words, breakdown), `test/levels.golden.test.ts` (golden scores per role × level, and the bot's recorded
+input sequence replayed into a fresh session gives the same session byte for byte).

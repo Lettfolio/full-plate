@@ -3216,3 +3216,97 @@ no row; a build with no Claude link shows no board; (1024) the host closes the t
 - Matching a deleted account-only game by name works only for shares made or updated from this round on.
 - The real platform: whether `Sender.by` is ever null for a Contributor (now fail-closed either way), the rules with
   two real accounts, `isOwner()` on the published artifact.
+
+## Round 15 — F: Hands-on shifts worth mastering
+
+### What's on screen
+- **Levels** (Trainee / Line / Head, per job). The shift bar names it ("Your shift · On the pass · Line"). Line opens
+  with ★★ at Trainee and Head with ★★ at Line, per job, from any shift or practice. What changes is what the shift
+  asks: mods on slips (a red "!" on the slip; "no onions" is a red mark the knife must pass; a nut-free plate travels
+  alone; a small or large glass has its own line), a garnish tap at the pass, at Head a second pan (two tickets for the
+  same pan at once), layered pours (let go on line 1, hold again to top up) and bigger trays; tighter timing windows.
+  HANDSON-NOTES "Round 15 — F" has the table.
+- **Rhythm.** Clean tickets in a row show as "STREAK n" in the HUD (desktop) or "×n" under the points (phone strip); a
+  miss is said in five words or fewer on the canvas banner ("It said no onions!", "Food cooled on the pass") and read out
+  through a polite live region; every fifth clean ticket gets the "good" sound and a buzz (Settings › Sound and Buzz).
+- **Pause card** at a level (replaces the PAUSED badge): the streak, "What's cost you so far" (late · wrong mod ·
+  dropped · off the timing), the personal best at this level, and **Play at …** for another unlocked level (saying the
+  shift's score starts again). This is also where an owner who jumps in changes level.
+- **Practice kitchen** card on My shift: Cook / Serve / Bar, Trainee / Line / Head (any level, locked or not), a table
+  of bests, **Practise … at …**. Practice is a full-window three-minute shift on the handson fixture (its own tables,
+  tickets and AI colleagues): nothing reaches the restaurant. It ends (or **End practice**) on a card with the stars,
+  the shift lines with "Best streak" and "What cost you", **Try next time**, "X is open now" on an unlock, and Again /
+  Try next level / Done. Under it: **Your real shifts** (the unlocked levels) and what opens the next.
+- **Slow-motion first run.** The first time a mechanic runs on this device (red mark, garnish, second pan, glass size,
+  layered pour, allergy plate) the whole shift — and the restaurant's clock with it — runs at 0.4× with a one-line
+  callout ("Slow motion · New: a red mark means leave it out — let the knife pass it.") until that action is done.
+  Practice or a real shift alike; no page of how-to text. Seen flags use the onboarding prefix, so the account mirror
+  carries them.
+- **Live co-op** shifts (host's jump-in with a partner, the guest) play the shift as it was before levels: no level, no
+  mods, no streaks (the session never gets `level`). New levels are solo-only.
+
+### Where the code lives
+`packages/handson/src/levels.ts` (rules, mods, rhythm, breakdown), hooks in `session.ts`/`bot.ts`/`hints.ts`/
+`render.ts`/`score.ts`; game: `screens/handsonLevels.ts` (bests, unlocks, chosen level, seen mechanics),
+`screens/HandsOnShift.tsx` (level, slow motion, pause card, bests), `screens/PracticeShift.tsx` (lazy),
+`screens/career/MyShift.tsx` (`PracticeCard`), `screens/handson-levels.css`; `PathMeta.handsOnBests` +
+`saveCheck` + reducer `handsOnBests`; App passes `bests`/`onBests` (marked R15-F).
+
+### Saves and storage
+Bests per job and level (points, stars, longest streak) live on the device (`full-plate:handson:bests:v1`, through
+`lib/storage.ts`) and in the save (`PathMeta.handsOnBests`, optional; saveCheck takes only the nine keys and in-range
+numbers). Screens show the better of the two. The level picked for real shifts is a device preference, clamped to
+what's unlocked. A zero-point shift records nothing. Storage blocked: the visit remembers (memory), the save still
+carries the bests.
+
+### Numbers
+- Main chunk 165.08 → **165.38 kB** (+0.30: the reducer's `handsOnBests` case and App's two props). Lazy:
+  `HandsOnShift` 18.86 → 22.83 kB (+0.95 kB css `handson-levels.css`), the shared renderer chunk `HandsOnHowTo`
+  106.11 → 116.91 kB (handson `levels.ts` and its hooks), new `PracticeShift` 11.69 kB, `MyShift` 17.75 kB (the
+  practice card). Practice is not in `lib/prefetch.ts` DAY (it is optional and career-only; offline, its chunk shows
+  the "Couldn't load this part" card with **Back to My shift**, nothing else is affected).
+- Tests: handson 107 → 128 (`levels.test` 12, `levels.golden` 9), game +9 (`round15f.handsOnLevels`). The one red game
+  test, `round11.loading` "a crash on the title lists every game…", fails the same way with my game changes stashed
+  (the R14 review's Delete-last order), so it is not this branch's.
+- Golden scores: without a level chef 437 / server 361 / bar 647 (unchanged). Per level (the same 90 s script, the
+  level's practice busy-ness) chef 467 / 436 / 462, server 403 / 672 / 663, bar 703 / 695 / 717; each also replays
+  from its recorded inputs byte for byte.
+- Bot calibration (180 s practice, 4 seeds, `skill 0.7 pace 0.8`): chef ★★ at every level (≈ 820 / 748 / 1,043
+  points), server and bar ★★★ (the fixture's front of house was already generous to the bot before levels).
+- Type audits normal and large: 129 screens each, 0 text < 13 px, 0 errors, within baseline. Balance (200 seeds): no
+  sim file changed (`git diff 8eb6b8e -- packages/sim-*` empty); typical 90.0 / balanced 98.5 / cheap 68.0 / premium
+  99.0 / nohire 0 / learner 98.0 / decorator 88.0, exact.
+- Probe: every count within baseline except `covered` on `21-service-4x` at 1024×768 and 768×1024 Bigger (+4, +5:
+  the service panel scrolled under the header at the 4× capture). **Master's own build (`8eb6b8e`, built in the
+  scratchpad) gives the same +4 / +5 on this machine under the same load**, so it is the capture's timing, not this
+  branch; the baseline is not raised. `clipped` and `notAtTop` 0 everywhere. The practice overlay and the pause card
+  are not on the probe's walk (they need a career shift); the playtest covers them.
+
+### Playtest (built playtest dist, `scripts/playtest-handson-r15.mjs`, 390×844 phone touch and 1024×768 touch)
+New career game (apprentice chef) → My shift → Practice kitchen: Cook at Line (the red-mark callout in slow motion),
+Bar at Head (the layered pour in slow motion), Serve at Line (the nut-free plate) — each to its end card with the
+breakdown, best streak and "Try next time"; the bests table fills; then the real shift names its level and the pause
+card shows. 0 page errors at both sizes. Shots in `scratchpad/shots/r15/F/`. The first run found the practice clock
+frozen: the overlay was `aria-modal="true"`, which (lib/modal) holds every shift's clock; now `aria-modal="false"`.
+
+### Red team (tried on my own feature)
+- **Money / score.** Practice dispatches nothing but bests (no `sendResults` to the game, no `onScore`): the career
+  sim never sees a practice shift. A level's quality is execution × ceiling with only down-multipliers (golden test:
+  never above the ceiling); a second pan plates two real tickets at one cook's quality; a pair's drop costs both. Combo
+  points only move stars, which the career clamps 0..3. Switching level mid-shift restarts the shift's score (can only
+  lower what the career sees). Slow motion slows the restaurant's ticks with her, so it buys no time.
+- **Reload mid-action.** The session isn't saved (as before): the shift resumes at the hour with a new session at the
+  chosen level; bests reach the device at most every 10 s and the save at the end. Mid-practice: the practice is gone,
+  nothing else changed.
+- **Old saves / forged saves.** No `handsOnBests`: loads (tested); a forged key, a 4-star or negative best: refused.
+  A hand-edited device table is cleaned (`cleanBests`); unlocking Head by editing it only makes her shifts harder.
+- **Storage blocked.** Bests and seen-mechanic flags live in memory for the visit (tested); the save still carries the
+  bests. **Offline:** practice's chunk may be missing → the chunk card with Back.
+- **Co-op.** A shift with `remote` never gets a level (tested): mods and pairs never reach a host's sim through a guest.
+
+### Left out
+- Owner path has no practice card (the brief asks for My shift); owners pick a level from the pause card.
+- The phone kicker truncates the station name ("Line · Your shift · Sides · Dessert…"): the level goes first so it
+  stays visible.
+- Bar parity is depth (mods, layered pours, a three-glass tray, its own practice); where the bar is reachable from the
+  owner's floor is C's chip.

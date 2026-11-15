@@ -274,3 +274,12 @@ and read defensively (a missing or damaged value means "off" / "none"):
 The private share record (`data/users/<uid>/r12/g/social`, and its device copy) gains an optional `names` map (game
 key → restaurant name, kept only for games still shared) so a game deleted on a device without a copy can be matched to
 its share (COOP-NOTES "Round 15 — E"). Older records without it read as before.
+
+## Round 15 — F: hands-on personal bests
+
+`PathMeta.handsOnBests` (optional): `{ "chef:0" … "bar:2": { points, stars 0–3, streak } }`, the best hands-on shift
+per job and level, and so which levels are unlocked. `saveCheck` takes only those nine keys with in-range integers
+(anything else: damaged); a save without it loads as before (no corpus file needed: the field is absent in all of
+them). The device keeps a copy at `full-plate:handson:bests:v1` (lib/storage); screens show the better of the two.
+The reducer's `handsOnBests` action sets it; it rides along with the next autosave (it is not part of the autosave key).
+`shiftSummary` may now carry `level` and `breakdown` (the schema's rest is anyJson, so old and new both pass).

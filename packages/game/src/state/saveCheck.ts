@@ -101,6 +101,9 @@ const metaSchema = obj<Omit<PathMeta, "career" | "empire" | "stars">>({
     role: oneOf("chef", "server", "bar"), points: n, stars: oneOf(0, 1, 2, 3), plates: n, meanQuality: n, speedPct: n,
     served: n, cleared: n, payments: n, drops: n, dropCost: money, lines: arr(obj({ label: text, value: text }), 100), tip: text,
   })),
+  // Round 15 (F): hands-on personal bests per role and level (screens/handsonLevels.ts); unknown keys refused.
+  handsOnBests: opt(rec(obj({ points: int(0, 1e7), stars: oneOf(0, 1, 2, 3), streak: int(0, 1e5) }, false), 9,
+    oneOf("chef:0", "chef:1", "chef:2", "server:0", "server:1", "server:2", "bar:0", "bar:1", "bar:2"))),
   lastPathDay: day,
   morningDay: opt(day),
   // Round 12 (B): the brand code; a malformed one is dropped below (the name's default brand shows instead).

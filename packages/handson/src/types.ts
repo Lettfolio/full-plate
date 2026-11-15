@@ -9,6 +9,7 @@
 import type { CustomerId, DishId, Pence, TableId } from "@full-plate/sim-core";
 import type { StationPlan } from "./station";
 import type { SousWalk } from "./sous";
+import type { Mod, Rhythm, ShiftLevel } from "./levels";
 
 /** Roles that can be played hands-on. (Porter/manager have no floor verbs of their own yet.) */
 export type HandsOnRole = "chef" | "server" | "bar";
@@ -70,12 +71,19 @@ export interface CarriedPlate {
   /** Session time the plate became ready (on the pass, or poured). Drives the server speed bonus. */
   readyAt: number;
   glass?: boolean;
+  /** Round 15 (F), levels: an allergy plate (it travels alone), and whether it shared a tray anyway. */
+  mod?: true;
+  crossed?: true;
 }
 
+/** Round 15 (F), Head chef: the second pan's ticket, carried with the first through prep, cook and plating. */
+export interface PairTicket { ticketId: string; dishId: DishId }
+
+/** Round 15 (F), levels: `mod` the slip's "no onions" (a red mark at the board), `wrong` it went in anyway, `also` a second pan. */
 export type Item =
-  | { kind: "raw"; ticketId: string; dishId: DishId }
-  | { kind: "prepped"; ticketId: string; dishId: DishId; prep: number }
-  | { kind: "cooked"; ticketId: string; dishId: DishId; prep: number; cook: number; burnt?: boolean }
+  | { kind: "raw"; ticketId: string; dishId: DishId; mod?: Mod; also?: PairTicket }
+  | { kind: "prepped"; ticketId: string; dishId: DishId; prep: number; mod?: Mod; wrong?: true; also?: PairTicket }
+  | { kind: "cooked"; ticketId: string; dishId: DishId; prep: number; cook: number; burnt?: boolean; mod?: Mod; wrong?: true; also?: PairTicket; how?: "under" | "over" }
   | { kind: "plates"; plates: CarriedPlate[] }
   | { kind: "dirty"; tableId: TableId; count: number };
 
@@ -104,6 +112,20 @@ export interface ActiveAction {
   dishId?: DishId;
   customerId?: CustomerId;
   tableId?: TableId;
+  /**
+   * Round 15 (F), levels only. chop: `skip` the index of the red "leave it out" mark (marked 2 = passed it, −2 = chopped
+   * it), `win` the window; plate with `marks`: the garnish tap; pour: `mod` (its own line), `line2` a layered pour's
+   * second line with `stage` (0 first pour, 1 waiting to top up, 2 topping up), `q1` the first pour, `wait` seconds
+   * waited; grab: `pair` the second pan's ticket.
+   */
+  skip?: number;
+  win?: number;
+  mod?: Mod;
+  line2?: number;
+  stage?: 0 | 1 | 2;
+  q1?: number;
+  wait?: number;
+  pair?: string;
 }
 
 export interface HandsOnScore {
@@ -165,7 +187,9 @@ export interface HandsOnSession {
   /** Session time until which a second cancel press bins what you're carrying. */
   binArmedUntil?: number;
   /** Options fixed at creation. `station`: the career commis station (round 4; see station.ts). */
-  opts: { playerStaffId?: string; carryLimit: number; station?: StationPlan; /** Round 7: SessionOptions.sousLead. */ sousLead?: boolean; /** Round 10 review: SessionOptions.look. */ look?: { skin: string; hair: string } };
+  opts: { playerStaffId?: string; carryLimit: number; station?: StationPlan; /** Round 7: SessionOptions.sousLead. */ sousLead?: boolean; /** Round 10 review: SessionOptions.look. */ look?: { skin: string; hair: string };
+    /** Round 15 (F): the skill level (absent: the shift as it was before levels); `modSeed` seeds which slips carry mods. */
+    level?: ShiftLevel; modSeed?: number };
   /** [round 4] Session time of the player's last verb (start or finish): the sous chef's idle clock. */
   lastActiveAt?: number;
   /** [round 4] Session time of the last "need a hand?" nudge. */
@@ -204,6 +228,8 @@ export interface HandsOnSession {
   /** Present in shift mode: the shift ends at `duration` seconds and the session stops taking input. */
   shift?: { duration: number; over: boolean };
   rng: number[];
+  /** Round 15 (F): streaks and misses (present only with a level). */
+  rhythm?: Rhythm;
   prevInteract: boolean;
   prevCancel: boolean;
   toasts: Toast[];

@@ -157,6 +157,12 @@ export interface PathMeta {
   handsOnResume?: { role: HandsOnRole; jumpIn: boolean } | undefined;
   /** Score of the last hands-on shift (for the evening). */
   shiftSummary?: ShiftSummary | undefined;
+  /**
+   * Round 15 (F): hands-on personal bests per role and level ("chef:0" … "bar:2": points, stars, longest streak), so
+   * they travel with the save; the device keeps a copy too (screens/handsonLevels.ts). They also say which levels
+   * are unlocked. Never read by a sim.
+   */
+  handsOnBests?: Partial<Record<string, { points: number; stars: 0 | 1 | 2 | 3; streak: number }>> | undefined;
   /** Last sim day the evening hooks (career / empire / stars) ran for; stops double steps. */
   lastPathDay: number;
   /** Sim day the morning hooks (career owner planning, Stars refit) last ran for. */

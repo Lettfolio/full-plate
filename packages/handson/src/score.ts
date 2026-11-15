@@ -1,6 +1,7 @@
 /** Shift scoring, the end-of-shift summary and one-line coaching tips. */
 import { formatPence } from "@full-plate/sim-core";
 import type { HandsOnRole, HandsOnScore, HandsOnSession } from "./types";
+import { breakdownOf, costLine, tryNext, type Breakdown, type ShiftLevel } from "./levels";
 
 export function emptyScore(): HandsOnScore {
   return {
@@ -35,6 +36,9 @@ export interface ShiftSummary {
   notes?: ShiftNote[];
   /** [round 7] Points the next star needs (absent at three stars), for the score card's "what to try next". */
   nextStarAt?: number;
+  /** Round 15 (F): the skill level played, and what cost points (late, wrong mod, dropped, timing) with the best streak. */
+  level?: ShiftLevel;
+  breakdown?: Breakdown;
 }
 
 export interface ShiftNote { text: string; tone: "good" | "work" }
@@ -51,9 +55,24 @@ const STAR_BARS: Record<HandsOnRole, [number, number, number]> = {
  */
 const STATION_STAR_BARS: readonly [number, number, number][] = [[150, 380, 750], [200, 500, 950]];
 
+/**
+ * Round 15 (F): at a skill level the bars scale with what the level adds (combo points, a garnish, a second pan) and
+ * takes away (tighter windows, mods), so ★★ asks for about the same play at every level (measured with the bot on the
+ * demo fixture: levels.test.ts). Trainee's combo points lift it a little above the shift before levels.
+ */
+export const LEVEL_STAR_SCALE: Record<HandsOnRole, readonly [number, number, number]> = {
+  chef: [1.12, 1.12, 1.25],
+  server: [1.15, 1.2, 1.3],
+  bar: [1.15, 1.2, 1.3],
+};
+
 export function starBars(session: HandsOnSession): [number, number, number] {
   const st = session.opts.station;
-  return (st && STATION_STAR_BARS[st.level]) || STAR_BARS[session.role];
+  const bars = (st && STATION_STAR_BARS[st.level]) || STAR_BARS[session.role];
+  const lv = session.opts.level;
+  if (lv === undefined) return bars;
+  const k = LEVEL_STAR_SCALE[session.role][lv];
+  return [Math.round(bars[0] * k), Math.round(bars[1] * k), Math.round(bars[2] * k)];
 }
 
 export function summarise(session: HandsOnSession): ShiftSummary {
@@ -84,11 +103,17 @@ export function summarise(session: HandsOnSession): ShiftSummary {
     lines.push({ label: "Payments taken", value: String(s.payments) });
   }
   lines.push({ label: "Drops", value: s.drops ? `${s.drops} (${money(s.dropCost)})` : "none" });
+  const bd = breakdownOf(session);
+  if (bd) {
+    lines.push({ label: "Best streak", value: `${bd.best} clean in a row` });
+    lines.push({ label: "What cost you", value: costLine(bd) });
+  }
   return {
     role: session.role, points: s.points, stars, plates: s.plates, meanQuality: Math.round(meanQuality), speedPct: Math.round(speedPct),
     served: s.served, cleared: s.cleared, payments: s.payments, drops: s.drops, dropCost: s.dropCost,
-    covered: s.covered ?? 0, slowPlates: s.slowPlates ?? 0, lines, tip: coachingTip(session), notes: shiftNotes(session),
+    covered: s.covered ?? 0, slowPlates: s.slowPlates ?? 0, lines, tip: bd ? tryNext(bd, session.role, coachingTip(session)) : coachingTip(session), notes: shiftNotes(session),
     ...(stars < 3 ? { nextStarAt: bars[stars as 0 | 1 | 2] } : {}),
+    ...(bd ? { level: bd.level, breakdown: bd } : {}),
   };
 }
 

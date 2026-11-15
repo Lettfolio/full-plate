@@ -1,6 +1,6 @@
 import { formatPounds } from "../../lib/format";
-import { lazyRetry } from "../../lib/lazyRetry";
-import { Suspense, useMemo, useState } from "react";
+import { ChunkBack, lazyRetry } from "../../lib/lazyRetry";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import type { GameState } from "@full-plate/sim-core";
 import {
@@ -22,6 +22,10 @@ import { fill } from "@full-plate/content";
 import type { Command } from "@full-plate/sim-core";
 import { RungName, Term } from "../../components/Term";
 import { TermText } from "../../components/TermText";
+import { LEVEL_NAMES, type HandsOnRole, type ShiftLevel } from "@full-plate/handson";
+import { bestKey, chooseLevel, chosenLevel, mergeBests, readBests, ROLE_WORD, ROLES, starText, unlockedLevel, unlockLine, type Bests } from "../handsonLevels";
+import { prefsStorage } from "../../lib/storage";
+import "../handson-levels.css";
 
 interface Props {
   game: GameState;
@@ -30,7 +34,12 @@ interface Props {
   sendCareer: (cmd: CareerCommand) => void;
   /** START_SERVICE on the employer's state. */
   send: (cmd: Command) => void;
+  /** Round 15 (F): practice found a new best — keep it in the save (PathMeta.handsOnBests). */
+  onBests?: (bests: Bests) => void;
 }
+
+// Round 15 (F): practice is its own chunk, loaded when it starts.
+const PracticeShift = lazyRetry(() => import("../PracticeShift").then((m) => ({ default: m.PracticeShift })));
 
 // Round 13 (D): the employer's brand, read-only (lib/brand is a lazy chunk).
 const HouseBrandCard = lazyRetry(() => import("../../components/HouseBrandCard").then((m) => ({ default: m.HouseBrandCard })));
@@ -38,7 +47,7 @@ const HouseBrandCard = lazyRetry(() => import("../../components/HouseBrandCard")
 const OWNER_BLURB = { balanced: "A fair boss: steady hours, decent tips", premium: "A fussy boss: high standards, faster growth", cheap: "A cheap boss: long rotas, no training" } as const;
 
 /** Planning when you're an employee: the owner plans; you plan your week (CAREER-NOTES "Planning when you're an employee"). */
-export function MyShift({ game, meta, career, sendCareer, send }: Props) {
+export function MyShift({ game, meta, career, sendCareer, send, onBests }: Props) {
   const today = weekdayIndex(game.day);
   const me = game.staff.find((s) => s.id === PLAYER_ID);
   const working = !!me?.rota[today] && career.trainingSimDay !== game.day;
@@ -208,6 +217,8 @@ export function MyShift({ game, meta, career, sendCareer, send }: Props) {
         )}
       </section>
 
+      <PracticeCard bests={meta.handsOnBests} myRole={role} restaurant={career.employer.restaurantName} {...(onBests ? { onBests } : {})} />
+
       <Suspense fallback={null}><HouseBrandCard name={game.restaurantName} code={meta.brand} /></Suspense>
 
       <section className="card" aria-labelledby="money-h">
@@ -286,4 +297,60 @@ function careerTextFor(track: CareerState["track"], rung: number) {
   const id = rungDef(track, rung).id;
   const t = (extras.careerText.promotion as unknown as Record<string, Record<string, { title: string; copy: string }>>)[track]?.[id];
   return t ? <p className="small muted" style={{ marginBottom: 6 }}>{fill(t.copy, {})}</p> : undefined;
+}
+
+/**
+ * Round 15 (F): the practice kitchen — pick a job (cook, serve or the bar) and any level, play three minutes that never
+ * reach the restaurant; personal bests per job and level; and the level your real shifts are played at (unlocked by
+ * ★★ at the level below).
+ */
+export function PracticeCard({ bests: saveBests, myRole, restaurant, onBests }: { bests?: Bests; myRole?: HandsOnRole; restaurant: string; onBests?: (b: Bests) => void }) {
+  const storage = prefsStorage();
+  const [bests, setBests] = useState<Bests>(() => mergeBests(readBests(storage), saveBests));
+  const [role, setRole] = useState<HandsOnRole>(myRole ?? "chef");
+  const [level, setLevel] = useState<ShiftLevel>(() => chosenLevel(storage, myRole ?? "chef", bests));
+  const [real, setReal] = useState<ShiftLevel>(() => (myRole ? chosenLevel(storage, myRole, bests) : 0));
+  const [playing, setPlaying] = useState(false);
+  const startRef = useRef<HTMLButtonElement>(null);
+  const top = myRole ? unlockedLevel(bests, myRole) : 0;
+  const close = () => { setPlaying(false); window.setTimeout(() => startRef.current?.focus(), 0); };
+  return (
+    <section className="card practice-card" aria-labelledby="practice-h">
+      <div className="card__title"><h3 id="practice-h">Practice kitchen</h3><span className="xs faint">never touches {restaurant}</span></div>
+      <p className="small muted">Three minutes in a practice kitchen at any level. Anything new at a level starts in slow motion.</p>
+      <div className="practice-card__seg" role="group" aria-label="Job">
+        {ROLES.map((r) => <button key={r} className={`btn btn--sm${r === role ? " btn--primary" : ""}`} aria-pressed={r === role} onClick={() => setRole(r)}>{ROLE_WORD[r]}</button>)}
+      </div>
+      <div className="practice-card__seg" role="group" aria-label="Level">
+        {([0, 1, 2] as const).map((l) => <button key={l} className={`btn btn--sm${l === level ? " btn--primary" : ""}`} aria-pressed={l === level} onClick={() => setLevel(l)}>{LEVEL_NAMES[l]}</button>)}
+      </div>
+      <div className="practice-card__bests" role="table" aria-label="Your best scores">
+        <span role="columnheader" className="xs muted">Best</span>
+        {([0, 1, 2] as const).map((l) => <b key={l} role="columnheader">{LEVEL_NAMES[l]}</b>)}
+        {ROLES.map((r) => (
+          <div key={r} role="row" style={{ display: "contents" }}>
+            <span role="rowheader">{ROLE_WORD[r]}</span>
+            {([0, 1, 2] as const).map((l) => { const b = bests[bestKey(r, l)]; return <span key={l} role="cell">{b ? `${b.points} ${starText(b.stars)}` : "—"}</span>; })}
+          </div>
+        ))}
+      </div>
+      <button ref={startRef} className="btn btn--primary" onClick={() => setPlaying(true)}>Practise {ROLE_WORD[role].toLowerCase()} at {LEVEL_NAMES[level]}</button>
+      {myRole && (
+        <div style={{ marginTop: 10 }}>
+          <div className="small"><b>Your real shifts:</b></div>
+          <div className="practice-card__seg" role="group" aria-label="Level for your shifts">
+            {([0, 1, 2] as const).filter((l) => l <= top).map((l) => (
+              <button key={l} className={`btn btn--sm${l === real ? " btn--primary" : ""}`} aria-pressed={l === real} onClick={() => { chooseLevel(storage, myRole, l); setReal(l); }}>{LEVEL_NAMES[l]}</button>
+            ))}
+          </div>
+          {unlockLine(bests, myRole) && <p className="xs muted">{unlockLine(bests, myRole)} — practice counts.</p>}
+        </div>
+      )}
+      {playing && (
+        <ChunkBack to={{ label: "Back to My shift", go: close }}><Suspense fallback={null}>
+          <PracticeShift role={role} level={level} {...(saveBests ? { bests: saveBests } : {})} onBests={(b) => { setBests(b); onBests?.(b); }} onClose={close} />
+        </Suspense></ChunkBack>
+      )}
+    </section>
+  );
 }
