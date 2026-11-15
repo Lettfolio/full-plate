@@ -51,6 +51,9 @@ function metrics(min) {
   const stops = (img) => [...img.matchAll(/rgba?\([^)]+\)/g)].map((m) => parse(m[0])).filter(Boolean);
   const blend = (base, l) => base.map((v, i) => v * (1 - l[3]) + l[i] * l[3]);
   const opacityOf = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; };
+  // A line caught part-way through a finite fade or slide-in is not a contrast defect: it reaches full ink a moment later
+  // and is measured there on the next capture. Endless animations (a pulse) still count.
+  const arriving = (el) => { for (let e = el; e; e = e.parentElement) { if (e.getAnimations?.().some((x) => x.playState === "running" && Number.isFinite(x.effect?.getComputedTiming?.().endTime))) return true; } return false; };
   const visible = (el) => !el.checkVisibility || el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
 
   /** What is really behind a text box: a set of candidate colours, or a kind we can't judge. */
@@ -111,6 +114,7 @@ function metrics(min) {
     const bg = background(el, box);
     const k = text.slice(0, 30);
     if (bg.kind !== "colour") { if (!seen.has("c" + k)) { seen.add("c" + k); overCanvas.push(`${bg.kind} ${k}`); } continue; }
+    if (arriving(el)) continue;
     const a = fg[3] * opacityOf(el);
     let worst = Infinity;
     for (const b of bg.bases) {
