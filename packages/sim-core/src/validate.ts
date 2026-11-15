@@ -32,13 +32,25 @@ const staff = obj({
   tracks: opt(rec(num(0, 100), 10, oneOf("knife", "plating", "charm", "pass"))),
   trainingTrack: opt(oneOf("knife", "plating", "charm", "pass")),
   moodWhy: opt(obj({ text, delta: n })),
+  // round 15 (B): a manager's call on today's shift
+  shiftCall: opt(obj({ day, out: opt(tick), in: opt(tick), here: opt(bool), cost: money })),
 });
 
 const menuItem = obj({ dishId: id, price: num(0, MONEY), active: bool, sold7d: opt(n), margin7d: opt(money), recent: opt(arr(obj({ sold: n, margin: money }), 60)) });
 
 const daySpecial = obj({
-  dishId: id, streak: int(0, DAYS), markup: num(0, 100), sold: n, revenue: money, margin: money, usual: opt(n),
+  dishId: id, streak: int(0, DAYS), markup: num(0, 100), sold: n, comped: opt(n), revenue: money, margin: money, usual: opt(n),
   soldOut: bool, nudge: num(-100, 100), board: oneOf("fresh", "tired", "stale"), off: opt(bool),
+});
+
+// round 15 (B): manager's calls
+const callKind = oneOf("comp", "push", "ease", "home", "callin");
+const callLine = obj({ tick, kind: callKind, text, outcome: text, cost: money });
+const calls = obj({
+  day,
+  ready: obj({ comp: opt(tick), kitchen: opt(tick), staff: opt(tick) }, false),
+  kitchen: opt(obj({ mode: oneOf("push", "ease"), from: tick, until: tick, plates0: n, quality0: n })),
+  log: arr(obj({ tick, kind: callKind, ref: opt(id), text, cost: money, outcome: opt(text) }), 100),
 });
 
 const dayResult = (partial: boolean) => {
@@ -54,6 +66,7 @@ const dayResult = (partial: boolean) => {
     emergency: opt(obj({ qty: n, cost: money, premium: money })),
     incidents: opt(arr(obj({ kind: id, resolution: text, outcome: text }), 500)),
     ownerCovered: opt(arr(role, 10)),
+    calls: opt(arr(callLine, 100)), // round 15 (B)
     day: f(day), covers: f(n), walkouts: f(n),
     revenue: f(money), tips: f(money), foodCost: f(money), labourCost: f(money), rent: f(money), loanPayment: f(money),
     overheads: opt(money), vat: opt(money), incidentCosts: opt(money),
@@ -74,6 +87,7 @@ const customer = obj({
   walkedOut: opt(bool), stageTick: opt(tick), platesReady: opt(n), qualitySum: opt(n), servedTick: opt(tick), eatUntil: opt(tick),
   leftTick: opt(tick), foodCost: opt(money), comped: opt(bool), rating: opt(n), satisfactionBonus: opt(n), vip: opt(bool),
   setMenu: opt(bool), courseOut: opt(bool), dueTick: opt(tick),
+  compDish: opt(id), // round 15 (B)
 });
 
 const ticket = obj({
@@ -94,7 +108,7 @@ const goal = obj({
 
 const service = obj({
   parties: n, ratingSum: n, satisfactionSum: n, ratedCovers: n, qualitySum: n, plates: n,
-  dishes: rec(obj({ sold: n, plated: n, qualitySum: n, margin: money, revenue: opt(money), foodCost: opt(money) }), 1000),
+  dishes: rec(obj({ sold: n, plated: n, qualitySum: n, margin: money, revenue: opt(money), foodCost: opt(money), comped: opt(n) }), 1000),
   potentialParties: n,
   arrivals: arr(obj({ segment: id, potentialParties: n, entryLogit: n }), 100),
   nextCustomer: n, nextTicket: n, actionsPerTick: n, actionsLeft: n,
@@ -164,6 +178,7 @@ const gameState = obj<GameState>({
   // Round 15 (opt-in): the day's special, today's emergency deliveries.
   special: opt(obj({ day, dishId: id, markup: num(0, 100), streak: int(0, DAYS) })),
   emergency: opt(obj({ day, qty: n, cost: money, premium: money })),
+  calls: opt(calls), // round 15 (B)
 }, false);
 
 /** Shared with sim-career (a relationship keeps a Staff snapshot; a week keeps its DayResults). */

@@ -140,6 +140,8 @@ export function specialSystem(content: ContentPack, state: GameState, _rng?: Rng
   }
   const special: DaySpecial = {
     dishId: sp.dishId, streak: sp.streak, markup: sp.markup, sold,
+    // Round 15 review (A × B): comped plates are in `sold` (they were eaten) but paid nothing; say how many.
+    ...(line?.comped ? { comped: line.comped } : {}),
     revenue: Math.round(line?.revenue ?? 0), margin: Math.round(line?.margin ?? 0),
     ...(usual !== undefined ? { usual } : {}),
     soldOut, nudge, board, ...(off ? { off: true } : {}),

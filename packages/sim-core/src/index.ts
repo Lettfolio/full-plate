@@ -199,3 +199,7 @@ export {
   usualSales, type Board,
 } from "./special";
 export { EMERGENCY, SPECIAL } from "./constants";
+
+// ── round 15 (B): manager's calls during service ──
+export { callOffers, topCall, callsOf, readyIn, familyOf, clockOf, CALL_KINDS, type CallOffer } from "./calls";
+export { CALLS } from "./constants";

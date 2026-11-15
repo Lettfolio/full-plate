@@ -2945,3 +2945,97 @@ either; the handover starts without them. Daily challenge: hidden (above).
   1280 large 31→37, 1024 large 9→13. The better counts were left as they were.
 - Playtest: `scratchpad/r15a/playtest.mjs` on the built dist, 390×844 touch and 1024×768 touch, shots in
   `scratchpad/shots/r15/A/`, 0 page errors.
+
+## Round 15 — B: calls during service
+
+Service was watch-or-jump-in. Now she can make five **manager's calls** while the floor runs, each a sim command
+(`MANAGER_CALL`, sim-core `calls.ts`) with a visible cause, a cost shown before she taps, and a cooldown:
+
+| Call | Cause on the floor (why now) | Cost shown on the button | Limit |
+| --- | --- | --- | --- |
+| **Comp** a dish ("Comp Table 3's Lasagne") | the table has waited 35+ min for food or its patience is under 40; an amber "waited N min" pill under the table | "Comp it · £9.50" (the priciest plate comes off their bill); they get patience back and rate it kinder | once a party; 40 min between comps |
+| **Push** the kitchen | 3+ orders waiting for a free cook; a pill at the pass | 50 % faster for an hour, plates rougher (−2), chefs a little more tired | one kitchen call at a time, then 90 min |
+| **Ease off** the kitchen | a quiet rail, nobody queueing, a chef at 40+ fatigue | 40 % slower for an hour, plates a touch better, chefs rest a little | shares push's cooldown |
+| **Send** someone **home** | a quiet floor and another of their role still on | "Send home · saves £34" (paid at least 40 % of a shift); says who covers if nobody is left | not in the first or last hour; staff calls share an hour's cooldown |
+| **Call** someone **in** | 3+ parties queueing or 5+ orders waiting for a cook | "Call in · £48" (rest of the shift at time and a half), here 30 min later, a mood dent | before 19:30; once a person a night |
+
+At most 12 calls a night. No call draws on the RNG. The pill at the pass also says "Pushed · 40 min" while one runs.
+**86** stays as it was (the existing 86 row in Manager's actions); I didn't add "bring it back" — the other four make
+better decisions and it would need the arrival plan rebuilt mid-service.
+
+### On screen
+- **Phone (upright)**: the peek's one-urgent-thing slot shows a call prompt (amber, "Table 3 has waited 35 min for food
+  (patience 31) · Call?") when no problem card is waiting; tapping it opens the sheet at half on that call's row,
+  focused, whose button carries the cost. The **Manager's calls** card is the first card in the sheet's body (after any
+  problem cards): calls the floor is asking for, then Kitchen (Push / Ease off, or "Pushed until 19:30"), then
+  "Send someone home, or call someone in" (folded). Every button is 44–48 px; rows wrap their button under the words.
+- **Tablet / desktop**: one prompt card in the side column under the clock and speeds (cause, call, cost; **[Comp it · £9.50]**
+  **[Not now]**), and the calls card beside the floor under the live summary.
+- **One prompt at a time**, never paused for, only at 1× and 2× — at 4× (and in a career watch) there's no prompt, the
+  card still lists every call. "Not now" moves to the next call for the rest of the night (UI memory).
+- **Hands-on**: the Service screen isn't on screen while she's on a station; the Jump in card says "Manager's calls
+  wait while you're on a station; anything running carries on."
+- **Live co-op**: the guest's HUD line says "Alice pushed the kitchen: plates come faster but rougher for 40 more min."
+  (COOP-NOTES "Round 15 — B"); a guest can't make a call.
+- **Evening**: "What happened today" has one line per call in order, with the time and what it did ("🧾 Comped Table
+  3's Lasagne (£9.50 off) · 18:05 — They stayed, paid £31 and rated it 4★."; "🔥 Pushed the kitchen for an hour — 16
+  plates went out, average quality 69."; "🏠 Sent Noah home — Saved £34 in wages."; "📞 Called Sam in — Arrived at 18:30.").
+- Glossary: **push** (with **comp**, which existed).
+
+### Where the code lives
+| File | What |
+| --- | --- |
+| `sim-core/src/calls.ts` | offers (`callOffers`, `topCall`), `applyCall`, `callsSystem` (arrivals, outcomes), evening lines |
+| `sim-core/src/commands.ts` | the `MANAGER_CALL` handler in its own marked block |
+| `sim-core/src/{types,constants,validate}.ts` | `CallsState`, `Staff.shiftCall`, `Customer.compDish`, `DayResult.calls`; `CALLS`; the schema |
+| `sim-core/src/{util,engine,systems/finance,kitchen,payment,staffMood,stats}.ts` | one guarded line each: who's on the floor, the first service system, wages, plate quality, the comped plate's price, worked-today, the evening lines |
+| `sim-core/src/strategies.ts` | `caller`, `caller-<kind>`, `spam-<kind>`; `pickCall` |
+| `game/src/screens/ServiceCalls.tsx` + `calls.css` | the card, the prompt (peek and tablet), floor markers (Service chunk) |
+| `game/src/screens/Service.tsx`, `canvas/RestaurantView.ts` | wiring; the call pills; staff drawn from who's really on |
+| `game/src/screens/Evening.tsx` | the call lines |
+| `game/src/lib/coop/realtime.ts`, `screens/CoopLive.tsx` | `cl`/`cc` on the floor message; the guest's HUD line |
+
+### Opt-in, proven
+A game that never calls never has `calls`, `shiftCall` or `compDish`; `callsSystem` returns at once; every guarded line
+is a no-op. `round15.calls.test.ts` pins a SHA-256 of four 21-day games and a ticked service against the hash the same
+code gives on master 8eb6b8e. Every shipped strategy is call-free (tested); balance rows exact.
+
+### Numbers
+- Balance at 200 seeds (Normal, 365 days): typical 90.0 / balanced 98.5 / cheap 68.0 / premium 99.0 / nohire 0 /
+  learner 98.0 / decorator 88.0 — exact. `caller` 87.0 % (median final cash £47,305 vs typical's £38,088; covers 91.8
+  vs 91.4); the sweep and what it means are in CONTENT-NOTES "Round 15 — B".
+- Tests 1,668 → 1,692 (+24: sim-core `round15.calls` 16, game `round15.b.calls` 8). Two `round11.loading` tests
+  ("a crash on the title…", "a crash while a game is open…") fail here and fail the same way with this branch's
+  changes stashed (master's code, today's date), so they are not from this round.
+- Main chunk 165.08 → 165.35 kB (+0.27: the sim door's call exports, the **push** glossary entry). Everything else is in
+  the Service chunk (ServiceCalls + calls.css) and sim-core (calls.ts).
+- Probe: targets/terms back at baseline once the in-button glossary term on "call someone in" went (it counted as a
+  small target). The tablet prompt card sits under the clock card, not above it (above, it moved the speeds when it
+  went at 4×). **Re-baselined** `covered` for 1280×800-large 8 → 12 and 768×1024-large 31 → 36, both on
+  `21-service-4x` only: at large text the side column is taller by the calls card, and when a problem card lands at
+  its top during the 4× capture the browser's scroll anchoring scrolls the column, so the speed buttons sit above the
+  column's top edge (the probe finds the header or the floor at their centres). They are scrolled out of the column,
+  not under anything; normal text and every phone run are unchanged.
+
+- Playtest (built dist, `vite preview` on 127.0.0.1, a day-26 typical save): 390×844 touch and 1024×768 touch — a
+  prompt appears at 2× with its cause, the phone's peek opens the half sheet on the call's row (button 44 px, the
+  cost on it), the tablet card commits with "Ease off", Push from the panel, the staff calls unfold (four rows at
+  1024), a reload mid-service comes back to service, 4× shows no prompt, Skip to evening shows the call line ("🔥
+  Pushed the kitchen for an hour · 13:25 — 16 plates went out, average quality 69."); 0 page errors, no sideways
+  scroll, no call button under 44 px, no text under 13 px. Type audit normal and large: 129 screens each, 0 text
+  under 13 px, 0 errors, within baseline.
+
+### Self-attack
+- Money: a comp only takes money off a bill; send-home saves at most 60 % of a shift (paid ≥ 40 %), never more than not
+  rostering them; call-in costs 1.5×; push/ease cost nothing in cash. spam-* rows (CONTENT-NOTES) all lose to typical.
+- Reload mid-call: a mid-service save with a push running and a call-in on the way reloads byte-identically and plays
+  on identically (test); a comped party keeps its dish off the bill across the reload.
+- Old saves and the corpus load and play (no field required); a hostile save's call kind / ready keys are refused or
+  dropped by the schema (test).
+- Storage blocked / offline: nothing here touches storage or the network ("Not now" is memory).
+- Co-op: a guest message shaped like a call is dropped by `checkResult`; out-of-range `cl`/`cc` are dropped on decode.
+- Hands-on: the human's own staff record can't be sent home; calls aren't on screen while she's on a station.
+
+### Left out
+- 86 / bring it back (see above). Comp of a set-menu party takes its share of the set price, not a whole dish.
+- The guest sees the host's kitchen call as a HUD line, not on the hands-on canvas (F's file).

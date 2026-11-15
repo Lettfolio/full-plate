@@ -26,6 +26,8 @@ export const GLOSSARY = {
   special: { term: "special", plain: "Dish of the day", explain: "one dish on the board for today: more guests pick it, it can cost a bit more and takes longer to cook. The same one every day gets boring." },
   emergency: { term: "emergency order", plain: "Rush delivery today", explain: "stock that comes today, before you open: dearer, and the van only takes so much." },
   eightySix: { term: "86", plain: "Take off tonight", explain: "kitchen slang: to 86 a dish means to stop selling it for the rest of the day (usually because it ran out)." },
+  // Round 15 (B): manager's calls during service
+  pushKitchen: { term: "push", plain: "Hurry the kitchen", explain: "telling the kitchen to go flat out for a while: more plates go out, but they're rougher and the chefs tire." },
   comp: { term: "comp", plain: "Make their meal free", explain: "short for complimentary: the table eats for free to make up for a bad night. They leave happy; you get no money for it." },
   sommelier: { term: "sommelier", plain: "Wine expert", explain: "the person who looks after the wine list and helps guests pick a bottle." },
   callOutFee: { term: "call-out fee", plain: "Fee for coming out", explain: "what a repair engineer charges just for turning up, before any fixing." },

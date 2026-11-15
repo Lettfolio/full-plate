@@ -9,7 +9,8 @@
  */
 import { HISTORY_MAX, MENU_WINDOW_DAYS } from "../constants";
 import type { Rng } from "../rng";
-import type { ContentPack, DayDishLine, DayResult, DishId, GameState, IncidentSummary, MenuItem, ServiceTally } from "../types";
+import type { CallLine, ContentPack, DayDishLine, DayResult, DishId, GameState, IncidentSummary, MenuItem, ServiceTally } from "../types";
+import { callLines } from "../calls";
 import { round2, tallyOf } from "../util";
 import { rosterGaps, type SystemResult } from "./system";
 import { dayEmergency } from "../special";
@@ -73,6 +74,11 @@ export function perChefOf(chefs: ServiceTally["chefs"]): Record<string, { plates
   return out;
 }
 
+function withCalls(state: GameState): { calls?: CallLine[] } {
+  const calls = callLines(state);
+  return calls ? { calls } : {};
+}
+
 export function buildDayResult(state: GameState): DayResult {
   const t = state.todays;
   const tally = tallyOf(state);
@@ -126,6 +132,8 @@ export function buildDayResult(state: GameState): DayResult {
     // Round 15: the day's special and the emergency van (absent on days without them).
     ...(t.special ? { special: t.special } : {}),
     ...(emergency ? { emergency } : {}),
+    // Round 15 (B): one line per manager's call (absent when none were made).
+    ...(state.calls ? withCalls(state) : {}),
   };
 }
 

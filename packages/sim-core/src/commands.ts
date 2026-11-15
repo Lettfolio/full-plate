@@ -42,6 +42,7 @@ import { findDecorItem, installed, isDecorSlot, wearOf } from "./decor";
 import { hireNeed, recruitmentFeeOf, starterLoanOffer } from "./bank";
 import { dailyInstalment } from "./systems/finance";
 import { emergencyOrder, setSpecial } from "./special";
+import { applyCall } from "./calls"; // round 15 (B)
 import type { Command, ContentPack, GameState, KitchenTicket, Phase, SimEvent, Staff, StaffRole, StepResult } from "./types";
 import { clamp, findDish, findIngredient, plateCost, foldLog, logEvent, monthOf, onFloor, round2, tallyOf, worksToday } from "./util";
 
@@ -653,6 +654,17 @@ const emergencyOrderCmd: Handler<"EMERGENCY_ORDER"> = (content, state, cmd) => {
   const r = emergencyOrder(content, state, cmd.ingredientId, cmd.qty, STOCK_OVERDRAFT_LIMIT);
   return typeof r === "string" ? reject(state, r) : ok(r.state, r.text, "money");
 };
+// ───────────────────────── round 15 (B): manager's calls (calls.ts) ─────────────────────────
+// Service only. The checks (a cause on the floor, the cooldown, the night's limit) and the effects live in calls.ts;
+// this block only turns its answer into a StepResult. No RNG is drawn, so a call never shifts the dice.
+const managerCall: Handler<"MANAGER_CALL"> = (content, state, cmd) => {
+  const bad = requirePhase(state, SERVICE, "make a call");
+  if (bad) return bad;
+  const r = applyCall(content, state, cmd);
+  if ("error" in r) return reject(state, r.error);
+  return ok(r.state, r.text, r.kind);
+};
+// ───────────────────────── end round 15 (B) ─────────────────────────
 
 const newGameCmd: Handler<"NEW_GAME"> = (_c, state) => reject(state, "Use newGame() to start a new game.");
 
@@ -691,6 +703,7 @@ const HANDLERS: { [T in Command["type"]]: Handler<T> } = {
   STARTER_LOAN: starterLoan,
   SET_SPECIAL: setSpecialCmd,
   EMERGENCY_ORDER: emergencyOrderCmd,
+  MANAGER_CALL: managerCall, // round 15 (B)
 };
 
 export function dispatch(content: ContentPack, state: GameState, cmd: Command): StepResult {

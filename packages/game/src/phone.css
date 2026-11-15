@@ -360,6 +360,10 @@
   html .actiondock .openbar__hints { scroll-snap-type: x proximity; }
   html .actiondock .openbar__hints > * { white-space: normal; max-width: 100%; scroll-snap-align: start; }
   html .planning__bar .dayrhythm__beat:not(.is-now) .dayrhythm__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* R15-B: the manager's calls in the sheet — a row's button drops under its words; the peek's prompt is amber */
+  html .callrow { flex-wrap: wrap; }
+  html .callrow__go { flex: 1 1 100%; max-width: none; min-height: 48px; }
+  html .callpeek { background: var(--amber-wash); border-color: var(--amber); }
 }
 
 /* A phone held sideways: very little height, plenty of width. */

@@ -58,6 +58,8 @@ export interface Highlight {
 export interface RenderOptions {
   content: ContentPack;
   highlight?: Highlight;
+  /** Round 15 (B): manager's-call markers — a "waited N min" pill over each table a comp is offered for, a pass pill. */
+  calls?: { tables: { tableId: TableId; text: string }[]; pass?: string };
   /** Sim speed multiplier (0 = paused). Scales walking speed so people keep up at 4x. */
   speed: number;
   selected?: CustomerId | null;
@@ -223,6 +225,7 @@ export class RestaurantView {
     this.drawTableNumbers(game, L);
     this.drawQueueBadges(game, L);
     this.drawHighlights(game, L, opts);
+    if (opts.calls) this.drawCallMarks(L, opts.calls);
     pass?.("overlay");
     this.beats = drawBeats(ctx, this.beats, opts.now, motion, "paid");
     this.drawGuestTag(game, L, opts);
@@ -702,6 +705,25 @@ export class RestaurantView {
     }
   }
 
+  /** Round 15 (B): why a call is on offer, on the floor (static: no motion, so reduced motion needs nothing). */
+  private drawCallMarks(L: Layout, marks: NonNullable<RenderOptions["calls"]>) {
+    const ctx = this.ctx;
+    const pill = (text: string, cx: number, y: number) => {
+      ctx.font = "800 13px Nunito, system-ui, sans-serif";
+      const w = ctx.measureText(text).width + 14;
+      const x = clamp(cx - w / 2, 4, L.w - w - 4);
+      ctx.fillStyle = C.amber;
+      roundRect(ctx, x, y, w, 20, 9); ctx.fill();
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.stroke();
+      label(ctx, text, x + 7, y + 14.5, { size: 13, weight: 800, colour: C.ink });
+    };
+    for (const m of marks.tables) {
+      const t = L.tables.get(m.tableId);
+      if (t) pill(m.text, t.x, t.y + t.r + L.person * 1.2);
+    }
+    if (marks.pass) pill(marks.pass, L.pass.x + L.pass.w / 2, L.pass.y + L.pass.h + 4);
+  }
+
   private drawQueueBadges(game: GameState, L: Layout) {
     const queue = game.customers.filter((c) => c.stage === "queue");
     if (!queue.length) return;
@@ -719,7 +741,8 @@ export class RestaurantView {
   private drawStaff(game: GameState, L: Layout, opts: RenderOptions, dt: number) {
     const ctx = this.ctx;
     const shift = weekdayIndex(game.day);
-    const onShift = game.staff.filter((s) => s.rota[shift]);
+    // Round 15 (B): a manager's call sends someone home (gone from `out`) or calls them in (here once `here`).
+    const onShift = game.staff.filter((s) => (s.shiftCall?.day === game.day ? s.shiftCall.out === undefined && (s.shiftCall.here === true || (s.shiftCall.in === undefined && !!s.rota[shift])) : s.rota[shift]));
     const chefs = onShift.filter((s) => s.role === "chef");
     const front = onShift.filter((s) => s.role !== "chef");
     const live = new Set(onShift.map((s) => s.id));

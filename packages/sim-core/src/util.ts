@@ -103,7 +103,14 @@ export function traitMult(
 export const worksToday = (s: Staff, day: number): boolean => s.rota[weekdayOf(day)] === true;
 /** Rostered, not on a training day, and not on a break right now. */
 export const onFloor = (s: Staff, state: Pick<GameState, "day" | "tick">): boolean =>
-  worksToday(s, state.day) && s.trainingDay !== state.day && !((s.breakUntilTick ?? 0) > state.tick);
+  // Round 15 (B): a manager's call (calls.ts) sends someone home (off from `out`) or calls them in (on once `here`).
+  (s.shiftCall === undefined || s.shiftCall.day !== state.day
+    ? worksToday(s, state.day)
+    : s.shiftCall.out === undefined && (s.shiftCall.here === true || (s.shiftCall.in === undefined && worksToday(s, state.day))))
+  && s.trainingDay !== state.day && !((s.breakUntilTick ?? 0) > state.tick);
+/** Round 15 (B): worked any of today's shift — rostered, or called in on a day off (calls.ts). */
+export const workedToday = (s: Staff, day: number): boolean =>
+  worksToday(s, day) || (s.shiftCall !== undefined && s.shiftCall.day === day && s.shiftCall.in !== undefined);
 export const onShift = (state: GameState, role?: StaffRole): Staff[] =>
   state.staff.filter((s) => onFloor(s, state) && (role === undefined || s.role === role));
 

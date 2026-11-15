@@ -41,7 +41,12 @@ export function vatToday(state: GameState): number {
 
 export function wagesToday(state: GameState): number {
   let total = 0;
-  for (const s of state.staff) if (worksToday(s, state.day)) total += shiftCost(s);
+  for (const s of state.staff) {
+    // Round 15 (B): a manager's call set today's pay (sent home early, or called in on a day off; calls.ts).
+    const called = s.shiftCall && s.shiftCall.day === state.day ? s.shiftCall.cost : undefined;
+    if (called !== undefined) total += called;
+    else if (worksToday(s, state.day)) total += shiftCost(s);
+  }
   // Round 3: on a CLOSE_TODAY day rostered staff get CLOSED_DAY_WAGE_SHARE of a shift (they were told late).
   return state.todays.closed ? Math.round(total * CLOSED_DAY_WAGE_SHARE) : total;
 }

@@ -149,6 +149,14 @@ const sameInfo = (a: LayerInfo, b: LayerInfo) =>
  * The co-op HUD over the stage. It reads the live engine itself (`read`, five times a second) rather than through
  * props, so the remote handed to HandsOnShift stays one object for the whole shift.
  */
+/** R15-B: the host's manager's call the guest should know about (a pushed or eased kitchen), or null. */
+export function hostCallNote(host: string, f: { tick: number; calls?: { kitchen?: { mode: "push" | "ease"; until: number } } } | null): string | null {
+  const k = f?.calls?.kitchen;
+  if (!f || !k || f.tick >= k.until) return null;
+  const left = (k.until - f.tick) * 5;
+  return k.mode === "push" ? `${host} pushed the kitchen: plates come faster but rougher for ${left} more min.` : `${host} eased off the kitchen: slower, better plates for ${left} more min.`;
+}
+
 function LiveLayer({ stage, focus, spot, read }: { stage: RemoteStage; focus: () => { x: number; y: number } | null; spot: { current: Spot | null }; read: () => LayerInfo }) {
   const [info, setInfo] = useState(read);
   useEffect(() => {
@@ -429,7 +437,7 @@ export function GuestLive({ code, live, hostNick, onExit, dbOver = null, hostId 
         : e.status.benched ? `Too many dropped plates tonight: the team has your ${role === "server" ? "tables" : "tickets"} till close.`
         : !e.status.on ? `${hostNick} can't hear you yet: the team has your ${role === "server" ? "tables" : "tickets"} for now.`
         : e.status.rtt !== null && e.status.rtt > 400 ? `The link is slow (${e.status.rtt} ms): ${hostNick} may finish on their own.`
-        : null,
+        : hostCallNote(hostNick, e.floor),
       emote: e?.emote ?? null, onEmote: (id) => e?.sendEmote(id),
       ...(e?.status.host === "quiet" ? { action: { label: "Back to the co-op day", run: () => { e.leave(); onExit("lost"); } } } : {}),
     };

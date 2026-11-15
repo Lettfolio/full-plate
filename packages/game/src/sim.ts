@@ -51,6 +51,8 @@ export const tagsOf = contentTagsOf;
 export const { newGame, applyCommand, tick, runDay, candidates, classifyMenu, serialize, deserialize } = sim;
 // Round 12 (C): the daily challenge builds its scenario with a scripted owner (lib/challenge.ts, lazy).
 export const { runStrategyDay, STRATEGIES } = sim;
+// Round 15 (B): manager's calls during service (sim-core calls.ts).
+export const { callOffers, topCall, callsOf, CALLS } = sim;
 
 export const {
   SERVICE_TICKS,

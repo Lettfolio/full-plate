@@ -241,3 +241,14 @@ special), `DayResult.special` and `DayResult.emergency`. All are in sim-core's `
 save file, the account copy and the device cache accept them; save version stays 1. New corpus file
 `r15-owner-special-d8.json.gz` (a special on the board, a rush delivery in, past specials in the history); every
 older corpus save still loads and plays (`corpus.test.ts`).
+
+## Round 15 — B: manager's calls in a save
+
+Three optional sim fields, all absent until the first call of a service (a game that never calls saves exactly as
+before; `round15.calls.test.ts` pins the bytes against master): `GameState.calls` (today's cooldowns, a push/ease in
+progress, the night's call log), `Staff.shiftCall` (sent home at tick `out`, or called in, due at `in`, `here` once
+arrived, and the shift's pay) and `Customer.compDish`. `DayResult.calls` keeps one line per call in history.
+`validateGameState` checks every one (bounded ticks, money, the five call kinds; unknown keys in `ready` dropped).
+`advanceDay` clears `calls` and every `shiftCall`; a mid-service save with a push running and someone on the way in
+reloads and plays on byte-identically (tested through the envelope and `checkedDecode` too). No game-side state: "Not
+now" on a prompt is UI memory for the night.
