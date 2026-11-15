@@ -2290,3 +2290,496 @@ inside one's own subtree, and the delete-order fix R14-8).
 - Low polish: at 320 px the dock's hint strip cuts a long hint mid-word (swipeable); at 640×400 the Decorate tab sits
   3 px past the edge of its scrolling tab strip; U4's bar shift lives only in the sheet's Jump in card (left, as E noted).
 - With both morning cards up, the Menu starts about two screens down on a phone (tabs are fixed, so it's one tap).
+
+# Round 15 — six upgrade branches: a decision every day, calls during service, dark mode, the book, the friends' board, hands-on levels
+
+Reviewer: one session. Master `8eb6b8e` (v15) → final (R15.1). Nothing pushed. The machine was quiet for the two
+probes, the frame times and the second full test run; the 200-seed balance runs, the first full test run and the
+playtests overlapped one another (load up to 10 on two cores), which changes their time, not their results (the sim
+is deterministic; the playtests recorded 0 page errors either way).
+
+## R15.1 What merged (`--no-ff`, one merge commit each, in the brief's order C, A, B, D, E, F)
+
+| order | branch | tip | merge | owns |
+|---|---|---|---|---|
+| 1 | r15-c | `bcaa71d` | `0de8f3f` | dark mode (tokens, `dark.css`, `theme-boot.js`, canvas palette), the phone morning strip, polish |
+| 2 | r15-a | `4e20f68` | `918922c` | sim: the day's special (`SET_SPECIAL`) and the emergency van (`EMERGENCY_ORDER`); Today card picker, rush panel |
+| 3 | r15-b | `cfc2b44` | `bdbbf0e` | sim: manager's calls (`MANAGER_CALL`: comp, push, ease, home, call in); calls panel, peek prompt, floor pills |
+| 4 | r15-d | `569e6c3` | `7a96977` | the book of firsts and records, year in review, cosmetic rewards, `nextMilestoneHint` |
+| 5 | r15-e | `6e6f1ac` | `aa0155c` | the friends' challenge board (`fpb`), shared-space caps and the owner's panel, co-op gaps |
+| 6 | r15-f | `c02f693` | `f2454ac` | hands-on levels (Trainee/Line/Head), streaks, practice kitchen, bests |
+
+Review commits after the merges: `6f80a36` (the joins, nicknames, challenge gating, comped plates, autosave),
+`cf69716` (caller tuning, crash-test waits), `82fb516` (forged book, call attacks), `1eef0d3` (side-column anchoring, strip chips,
+notes), `d27bcef` (pending friends moment, playtest checks), and the final commit (probe baseline, this review) —
+R15.3.
+
+## R15.2 Collisions and how they were resolved
+
+- **Sim A × B (the first sim changes in rounds).** Ten sim-core files conflicted (`commands.ts`, `constants.ts`,
+  `engine.ts`, `index.ts`, `strategies.ts`, `types.ts`, `validate.ts`, `systems/payment.ts`, `systems/stats.ts`;
+  `systems/kitchen.ts` merged clean). Both kept, each in its own marked block: two command blocks and registry
+  entries, `SPECIAL`/`EMERGENCY` then `CALLS`, both `GameState` fields and both type blocks, both validators,
+  `StrategyName` = A's three + B's `caller`/`caller-*`/`spam-*` (+ the review's `special-smart+caller`), and
+  `canonicalState` lists `special, emergency, calls` (all `undefined` when unused, so JSON drops them — the bytes of
+  a game using neither are master's). How they compose:
+  - **A pushed kitchen cooking the special:** independent factors that multiply. The special lengthens the ticket's
+    cook time (`cookTicks(..., SPECIAL.prepMult)` ×1.25, A); a push speeds the kitchen's work per tick (×1.5, B) and
+    costs −2 quality on every plate it makes (B's `callQ`, the special included). A pushed special takes about
+    1.25/1.5 of an ordinary plate's time.
+  - **A comped table whose priciest dish is the special:** `platePrices` (payment.ts) now prices each plate at
+    today's price (`priceToday`: the board price for the special) *then* zeroes the comped plate. B's `compPick`
+    reads the same function, so the comp removes exactly what was charged — the board price when it's the special.
+  - **The evening's special line counts comped plates honestly:** the tally books a comped plate as sold with £0
+    takings (its margin is −food cost) and now also counts it (`dishes[id].comped`, only when there is one); A's
+    `DaySpecial` gains `comped?` and the line reads "sold 14, 1 of them comped, against about 12 …". Order in "What
+    happened today": the special line, then one line per call; D's slot stays under "Stock for tomorrow".
+  - **Byte-identity:** both builders' pinned hashes (taken on `8eb6b8e`) pass unchanged; not re-pinned. New
+    `sim-core/test/round15.review.test.ts`: specials-only, calls-only and both, each saved mid-service, reload
+    byte-identical and play on identically to the end of the day and through the next.
+- **Challenge and career.** A hid the special and the van there; B's calls were *available in the daily challenge*
+  (only a career watch hid them), so E's board ceiling and `ceilingOf` would not have bounded a caller run. Disabled
+  (the safe choice): the Service screen shows no calls panel, prompt or markers in a challenge or a career, and the
+  reducer drops a hand-sent `SET_SPECIAL`/`EMERGENCY_ORDER`/`MANAGER_CALL` there (`OWNER_ONLY`, test).
+- **Dark mode over everything (C).** The new screens' CSS (`calls.css`, `milestones.css`, `today.css`,
+  `handson-levels.css`, `challenge.css`, `sharedspace.css`) uses C's tokens; the only literals left are `var(…, #fallback)`
+  fallbacks. See R15.6 for the dark rows and which new screens the walk now visits.
+- **`Planning.tsx`.** C's `.morning` wrapper and A's Today-card changes merged clean. In C's strip the Today card is
+  `display: contents`, but A's special picker wasn't one of the strip's card selectors, so it would have sized to
+  its content; the review made the picker (and D's hint row) cards of their own and tightened the chips in the strip
+  (R15.3). D's `nextMilestoneHint` is wired as one quiet row at the foot of the Today card (not day 1, career or
+  challenge; the card shows for it alone if nothing else is up).
+- **`Service.tsx`.** B's `ServiceCalls` and C's `.servsheet__jumps` row merged clean: at 390 px the peek holds the
+  call prompt and "Serve/Cook it yourself" + "Bar" on one row (screenshot `phone-dark-03-d1-service`); B's "calls wait
+  while you're on a station" holds for the bar shift too (the panel is the service sheet's; on a station it isn't
+  shown).
+- **`HandsOnShift.tsx`, `render.ts`, `Evening.tsx`, `App.tsx`, `gameReducer.ts`, `paths.ts`, `saveCheck.ts`,
+  `useSaves.ts`, `prefetch.ts`, `SettingsBody.tsx`, `realtime.ts`/`CoopLive.tsx`, `gossip.ts`/`rival.ts`,
+  `glossary.ts`, `RestaurantTab.tsx`, brand/postcard files** all merged without conflicts; read through after the
+  merge: F's `handsOnBests` and D's `milestones` sit side by side in `PathMeta`/saveCheck; D's three `DAY` entries are
+  in; every lazy import goes through `lazyRetry` (test). `phone.css`: C's sections and B's three rules both at the end
+  of the 480 px block (R12's two-block test passes).
+- **Join D and E.** The share card sends the book's earned count (`share(…, { milestones })`) and calls
+  `noteFriendMoment("share")` once a share resolves; the co-op dock (host) and the guest page call
+  `noteFriendMoment("coop")` once the day reaches its evening with both there. The guest comes in from the title
+  screen with no game open, so a moment noted with no owner game listening waits in storage
+  (`full-plate:msPending`, the two ids only) for her next owner game whose book has started. The visit count is
+  self-reported: `MAX_MILESTONES` is now the book's 47 (a test keeps it equal to `MILESTONES.length`) and the reader
+  clamps a whole number above it to 47 (fractions, negatives, strings dropped as before).
+- **C's peek Bar chip × F's levels.** The chip opens the bar shift at the level she last chose (F's
+  `chosenLevel`, per role in storage); the pause card offers "Play at X" for other unlocked levels (switching restarts
+  the score). F's goldens (no-level chef 437 / server 361 / bar 647 and the nine level goldens) pass after the merge.
+- **A's reload-mid-morning note.** Made: the autosave key now includes today's special and the van's count, so
+  picking a special or rushing an order saves at once. Cash, stock and the van's count are in the same state, so a
+  reload can neither duplicate a delivery nor refund it; the sim is deterministic, so nothing rerolls (test).
+- **Docs.** `UI-NOTES.md`, `SAVES.md`, `CONTENT-NOTES.md`, `COOP-NOTES.md` conflicted at every merge (each branch
+  appended); all sections kept in merge order. `probe-baseline.json` taken from master+C until the review re-set it.
+
+## R15.3 Fixes in this pass
+
+| | what | where | guard |
+|---|---|---|---|
+| R15-1 | **High:** the nickname was typed free text shown to other players (visit reviews, co-op, and now the friends' board, read by everyone who can open the game) | `state/share.ts` `NICKS` + `cleanNick` (list only), `components/NickSelect.tsx` in `VisitFriend`, `ChallengeBoard`, `VisitShareCard` | `round15.review` (list, no text box), `round12.visit` (updated) |
+| R15-2 | manager's calls were available in the daily challenge (the board's ceiling assumed none) | `Service.tsx` (`noCalls`), `gameReducer.ts` (`OWNER_ONLY` also drops hand-sent special/van/calls in a challenge or career) | `round15.review` |
+| R15-3 | a comped plate of the special counted as "sold" with no word of it | `systems/payment.ts` (tally `comped`), `special.ts`, `lib/specialLine.ts` | sim `round15.review` |
+| R15-4 | D's `nextMilestoneHint` not wired (D couldn't reach the Today card) | `components/TodayCard.tsx`, `today.css` | `round15.review`, phone playtest (9 of 10 mornings) |
+| R15-5 | D × E not joined: no count on the visit card, "Open house"/"Two in the kitchen" unearnable | `VisitShareCard.tsx`, `RestaurantTab.tsx`, `CoopShiftDock.tsx`, `CoopShiftGuest.tsx`, `lib/milestonesHook.ts` (pending moments) | `round15.review` (source), friends playtests |
+| R15-6 | the visit count accepted up to 999 | `state/share.ts` `MAX_MILESTONES = 47`, clamp on read | `round15.friends` (updated), `round15.review` |
+| R15-7 | A's special picker sized to its content inside C's phone strip; then the strip's tallest card (tab content at 731 px on a day with a board price) | `phone.css` (480 px block end) | phone playtest tab-content tops |
+| R15-8 | a forged book of firsts (earned everything / future days / unknown ids) unlocked rewards | `state/saveCheck.ts` | `round15.review` |
+| R15-9 | a damaged book (one 100 kB line) refused the whole save | `state/saveCheck.ts` (the book checked apart from meta) | `round15.review` |
+| R15-10 | A's reload-mid-morning note (special / van forgotten on reload) | `state/useSaves.ts` autosave key | `round15.review` |
+| R15-11 | speed buttons scrolled out of the tablet side column at 4× with Bigger text (B re-baselined it) | `screens/calls.css` (`overflow-anchor: none`) | probe `covered` (R15.6) |
+| R15-12 | `caller` 87.0 % < typical (B's miss) | `strategies.ts` `pickCall` habits only | balance (R15.7) |
+| R15-13 | `round11.loading` crash tests failed under load (fixed 60 ms wait) | `round11.loading.test.tsx` (`waitFor` / `findByRole`) | ran green under load ×2 and in the full runs |
+| R15-14 | new strategy `special-smart+caller` | `strategies.ts` | B's "who has calls" test updated |
+
+## R15.4 Tests
+
+`pnpm -r typecheck` clean. `pnpm -r test`: **2,134** (sim-core 343, content 107, sim-career 61, handson 128,
+sim-stars 72, sim-empire 106, game 1,317) — from 1,668: the builders' +448 (A +29, B +24, C +329, D +12, E +24, F +30, each against 1,668 on its
+branch; they add up exactly, so nothing was lost in the merges) and the review's +18 (sim-core `round15.review` 8,
+game `round15.review` 10); four existing tests adjusted for the nickname list and the clamp (`round12.visit`,
+`round14.ownership`, `round15.friends`, B's "who has a call policy"), none deleted. Full suite twice on the final code: run 1 all green (under load: the balance runs were
+going), run 2 all green on the quiet machine (2,134 both times). D's fairness sweep (`round14.challengeFair.*`, 540 scenarios) ran in full inside both runs,
+green. Byte-identity: A's and B's pinned hashes pass unchanged. F's goldens (chef 437 / server 361 / bar 647 and the
+nine level goldens) pass.
+
+`round11.loading` crash tests: on the merged tree they failed under load (one of the two, at the fixed 60 ms wait for
+the lazy confirm) — the review replaced the waits with `waitFor`/`findByRole` (R15-13); green since in every run,
+loaded and quiet, and **five runs in a row on the quiet machine: 31/31 each time**.
+
+## R15.5 Bundle (vite, minified kB; plain build of the final commit vs master `8eb6b8e` built the same way)
+
+Main chunk: master 165.08 → merged **171.56 kB** (budget ≤ 196; the six builders' own adds came to about 6 kB, the
+review's joins +0.1). Main CSS 163.23 → 172.54. The plain build has **no** CSP meta and no playtest switches;
+`FP_TARGET=pages` carries the same CSP as v15 (`default-src 'self'; script-src 'self'; style-src 'self'; …;
+form-action 'none'`) and both builds load C's `theme-boot.js` from `./assets/theme-boot.js` (an unhashed file copied
+from `public/assets/`, before the app script, allowed by `script-src 'self'`).
+
+| chunk | R14 (v15) | R15 merged | Δ |
+|---|---|---|---|
+| ChallengeBoard.js | — | 22.39 | +22.39 |
+| sim-core.js | 141.22 | 161.46 | +20.24 |
+| milestones.js | — | 18.66 | +18.66 |
+| challenge.js | 13.26 | — | -13.26 |
+| PracticeShift.js | — | 11.69 | +11.69 |
+| artPalette.js | — | 11.41 | +11.41 |
+| MilestonesBook.js | — | 10.91 | +10.91 |
+| HandsOnHowTo.js | 106.11 | 116.92 | +10.81 |
+| sprites.js | 10.58 | — | -10.58 |
+| index.css | 163.23 | 172.54 | +9.31 |
+| index.js | 165.08 | 171.56 | +6.48 |
+| TodayCard.js | 4.27 | 10.42 | +6.15 |
+| Service.js | 28.27 | 33.94 | +5.67 |
+| levels.js | — | 4.33 | +4.33 |
+| Milestones.js | — | 4.21 | +4.21 |
+| HandsOnShift.js | 18.86 | 22.88 | +4.02 |
+| milestones.css | — | 3.56 | +3.56 |
+| MyShift.js | 14.33 | 17.75 | +3.42 |
+| share.js | 11.97 | 15.32 | +3.35 |
+| SharedSpacePanel.js | — | 3.10 | +3.10 |
+| handson-levels.css | — | 2.82 | +2.82 |
+| saveCheck.js | 21.67 | 24.13 | +2.46 |
+| handson-levels.js | — | 2.46 | +2.46 |
+| Evening.js | 31.27 | 33.39 | +2.12 |
+| voicesData.js | 59.97 | 62.06 | +2.09 |
+| CoopLive.js | 36.99 | 38.91 | +1.92 |
+| space.js | — | 1.50 | +1.50 |
+| SettingsBody.js | 7.66 | 9.13 | +1.47 |
+| StockTab.js | 5.77 | 7.15 | +1.38 |
+| socialLife.js | 0.65 | 2.01 | +1.36 |
+| Service.css | — | 1.22 | +1.22 |
+| TodayCard.css | 0.43 | 1.54 | +1.11 |
+| RestaurantView.js | 45.38 | 46.48 | +1.10 |
+| VisitFriend.js | 39.89 | 40.71 | +0.82 |
+| prefetch.js | 7.27 | 7.90 | +0.63 |
+| milestoneRewards.js | — | 0.62 | +0.62 |
+| BrandTab.js | 7.77 | 8.36 | +0.59 |
+| hostFlag.js | 10.49 | 11.06 | +0.57 |
+| brand.js | 9.05 | 9.62 | +0.57 |
+| boardDoc.js | — | 0.57 | +0.57 |
+| challenge.css | 7.18 | 7.73 | +0.55 |
+| NickSelect.js | — | 0.55 | +0.55 |
+| SharedSpacePanel.css | — | 0.54 | +0.54 |
+| RestaurantTab.js | 3.08 | 3.57 | +0.49 |
+| postcard.js | 10.67 | 11.08 | +0.41 |
+| MenuMatrixPanel.js | 6.96 | 7.37 | +0.41 |
+| gossip.js | 4.05 | 4.42 | +0.37 |
+| saveCore.js | 7.12 | 7.40 | +0.28 |
+| rival.js | 3.29 | 3.56 | +0.27 |
+| Challenge.js | 7.43 | 7.69 | +0.26 |
+| ChallengeScore.js | 5.39 | 5.59 | +0.20 |
+| PostcardDialog.js | 3.37 | 3.57 | +0.20 |
+| PostcardDialog.css | 4.89 | 5.06 | +0.17 |
+| brandCode.js | 1.35 | 1.50 | +0.15 |
+| saveFiles.js | 3.94 | 4.08 | +0.14 |
+| saveCloud.js | 9.56 | 9.69 | +0.13 |
+
+66 other chunks within ±0.06 kB. JS total 1673.7 → 1822.8 kB
+
+`challenge.js` is gone as a name: E's board pulled the challenge library into the `ChallengeBoard` chunk. `sprites.js`
+→ `artPalette.js`: the floor's sprite code now shares C's palette module and Vite names the shared chunk after it.
+
+## R15.6 Probe (plain dist of the final code, two full 20-pass probes on the quiet machine; baseline re-set once = the higher of the two)
+
+Before = Round 14's baseline (master `8eb6b8e`) for the ten light rows; the ten dark rows are new this round (C's
+baseline numbers for them were taken on C's branch alone and are replaced). The walk now also visits the Round 15
+screens: `80-today-special` (when the save's larder can make one), `81-stock-rush` (A's rush panel and stock warning),
+`82-book` (D) — so `screens` is 45 (46 upright phone) against 43/44. The calls card is on `20/21-service`, F's
+practice card on `60-my-shift`; the friends' board needs the artifact's db, so the walk can't show it (it is hidden
+without one, by design).
+
+| run | targets<44 | contrast | contrastLive | covered | underBar | clipped | notAtTop | errors |
+|---|---|---|---|---|---|---|---|---|
+| 1280x800-normal | 19 → 19 | 2 → 0 | 2 → 0 | 5 → 13 | 49 → 41 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 1024x768-normal | 19 → 19 | 2 → 0 | 2 → 0/2 | 12 → 12 | 15 → 17 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 768x1024-normal | 19 → 19 | 2 → 0 | 2 → 2/0 | 33 → 42 | 22 → 17 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 390x844-normal | 7 → 7 | 1 → 0 | 0 → 0 | 0 → 0 | 30 → 31 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 844x390-normal | 19 → 19 | 2 → 0 | 0 → 0 | 0 → 0 | 22 → 35 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 1280x800-large | 19 → 19 | 2 → 0 | 2 → 0 | 8 → 14 | 31 → 39 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 1024x768-large | 19 → 19 | 2 → 0 | 2 → 0 | 13 → 13 | 9 → 16 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 768x1024-large | 19 → 19 | 2 → 0 | 2 → 0 | 31 → 38 | 23 → 21 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 390x844-large | 7 → 7 | 1 → 0 | 0 → 0 | 0 → 0 | 31 → 38 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 844x390-large | 19 → 19 | 2 → 0 | 0 → 0 | 0 → 0 | 15 → 32 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 1280x800-normal-dark | — → 19 | — → 0 | — → 0 | — → 13 | — → 41 | — → 0 | — → 0 | — → 0 |
+| 1024x768-normal-dark | — → 19 | — → 0 | — → 2/0 | — → 12 | — → 17 | — → 0 | — → 0 | — → 0 |
+| 768x1024-normal-dark | — → 19 | — → 0 | — → 2 | — → 42 | — → 17 | — → 0 | — → 0 | — → 0 |
+| 390x844-normal-dark | — → 7 | — → 0 | — → 0 | — → 0 | — → 31 | — → 0 | — → 0 | — → 0 |
+| 844x390-normal-dark | — → 19 | — → 0 | — → 0 | — → 0 | — → 35 | — → 0 | — → 0 | — → 0 |
+| 1280x800-large-dark | — → 19 | — → 0 | — → 0 | — → 14 | — → 39 | — → 0 | — → 0 | — → 0 |
+| 1024x768-large-dark | — → 19 | — → 0 | — → 0 | — → 13 | — → 16 | — → 0 | — → 0 | — → 0 |
+| 768x1024-large-dark | — → 19 | — → 0 | — → 0 | — → 38 | — → 21 | — → 0 | — → 0 | — → 0 |
+| 390x844-large-dark | — → 7 | — → 0 | — → 0 | — → 0 | — → 38 | — → 0 | — → 0 | — → 0 |
+| 844x390-large-dark | — → 19 | — → 0 | — → 0 | — → 0 | — → 32 | — → 0 | — → 0 | — → 0 |
+
+(Round 14 → run 1/run 2 where the two runs differ.)
+
+`clipped` and `notAtTop` are **0 on all twenty rows, both runs**; `contrast` **0 on all twenty** (light 2/1 → 0 is
+C's: decorative glyphs taken out of the count); text < 13 0, canvas text < 13 0, overflow 0, errors 0. Dark rows
+equal their light row on every count but `contrastLive`. Why the rest moved (per screen, against Round 14's probe
+detail):
+- **`covered` at 1280 / 768 (+2 … +9)**: all on *scrolled* inner shots (`10b-menu-matrix`, `46/47/48-empire-*`):
+  A's Today card (the special's chips) and the larder notice with "Rush some in for today" are taller, so mid-scroll
+  they pass under the sticky status bar. Not an arrival; the controls are reachable. **Not** on `21-service-4x`: B's
+  re-baselined speed buttons (scroll anchoring in the side column) are fixed (R15-11), so that screen is back to
+  Round 14's count.
+- **`underBar` on 844×390 planning tabs (1 → 4/5 per tab)**: the sideways phone's fixed dock covers the special's
+  chips at arrival; one scroll brings them up. Expected with a taller morning card on a 390 px-high screen;
+  reachable, so counted apart by design.
+- **`underBar` 1280 / 1024 Bigger (+8 / +7) and 1024 Normal (+2)**: the special's chips under the dock on each
+  planning tab and the menu matrix (+1 each), and the new rush screen (+2/+3); 1024 Normal's Staff tab −1.
+- **`underBar` on `81-stock-rush` (0 → 1–3, new screen)**: the rush panel's buttons under the dock until scrolled.
+- **`underBar` upright phone (Normal 30 → 31, Bigger 31 → 38)**: A's Today card (now with the special's chips and
+  D's hint row) on the Menu and Restaurant tabs (+1 each Normal, +3 each Bigger), the new `81-stock-rush` (+1 Bigger),
+  `46-empire-board-minutes` +1 Bigger, `12-planning-stock` −1. All reachable by scrolling; the tab content itself
+  starts within the first screen (R15.10).
+- **`underBar` 1280 −8 and 768 −5 (Normal)**: fewer controls under the dock at arrival on the Menu / Staff / Stock /
+  Restaurant tabs (C's strip and the new card order), +1 each for the evening and the new rush screen.
+- **`contrastLive`**: on `21-service-4x` only, a ticker line captured in its 0.3 s slide-in (opacity < 1) at 4×,
+  in light and dark alike (1.6–2.4:1 mid-fade); every settled line passes. The brief asked for 0 on every dark row:
+  it is 0 on eight of ten dark rows; the other two are this transient (see the two runs), not a dark colour.
+Rises fixed instead of baselined: B's `covered` on `21-service-4x` (R15-11) and C-of-the-strip's tallest card
+(R15-7, `underBar` on the phone morning).
+
+## R15.7 Balance (headless, real pack, normal, 365 days; month-12 median cash; the machine was loaded during these runs — they are deterministic, so load changes only their time)
+
+| strategy | Round 14 | merged (200 seeds) | month-12 median cash |
+|---|---|---|---|
+| typical | 90.0 % | **90.0 %** (180/200) | £38,089 |
+| balanced | 98.5 % | **98.5 %** (197/200) | £16,573 |
+| cheap | 68.0 % | **68.0 %** (136/200) | −£2,018 |
+| premium | 99.0 % | **99.0 %** (198/200) | £20,336 |
+| nohire | 0 % | **0 %** | — |
+| learner | 98.0 % | **98.0 %** (196/200) | £60,434 |
+| decorator | 88.0 % | **88.0 %** (176/200) | £41,290 |
+| special-smart (A) | A: 93.5 % | **93.5 %** (187/200) | £46,363 |
+| special-naive (A) | A: 87.0 % | **87.0 %** (174/200) | £26,986 |
+| emergency-spam (A) | A: 0 % | **0 %** | — (bust) |
+| caller (B, B's habits) | B: 87.0 % | 87.0 % (174/200) | £47,305 |
+| **caller (review's habits)** | — | **93.0 %** (186/200) | **£47,620** |
+| **special-smart+caller** | — | **97.5 %** (195/200) | £51,857 |
+
+The seven rows are exact. What I did about `caller` (R15-12, CONTENT-NOTES "Round 15 review"): the 14 runs it lost
+against typical died *late* (days 220–362), not early and short-staffed — call-ins at time and a half and an ease
+on nearly every quiet hour were the drain. One pass on the habits only (ease only for chefs at 60+ fatigue; call in
+only with £20,000 spare and five parties queueing) → 93.0 %, inside the brief's band (≥ 90.0, ≤ 94.0), with the cash
+advantage the size B had (+£9.5k on the median against typical; B: +£9.2k). No `CALLS` constant changed, so nothing
+a player meets changed. The two rule sets together (`special-smart+caller`, 97.5 %) stack roughly additively
+(+3.5 and +3.0 → +7.5): opt-in skill, not a free win — `special-naive` and every spam row still lose.
+
+The per-kind sweep (60 seeds, seeds 1–60; typical there 85.0 % / £38,089):
+
+| strategy | survival | month-12 median cash |
+|---|---|---|
+| caller (all five, review habits) | 91.7 % | £45,792 |
+| caller-ease | **95.0 %** | £44,799 |
+| caller-home | 86.7 % | £34,295 |
+| caller-push | 85.0 % | £36,826 |
+| caller-callin | 85.0 % | £35,345 |
+| caller-comp | 85.0 % | £32,735 |
+| spam-ease | 81.7 % | £34,929 |
+| spam-push | 80.0 % | £17,108 |
+| spam-comp | 75.0 % | £12,299 |
+| spam-callin | 20.0 % | −£8,492 |
+| spam-home | 0 % | −£28,700 |
+
+Every spam row loses to typical on both counts. No single call is strictly best: the sensible ease alone has the
+best survival at 60 seeds but less cash than the full kit; comp, push and call-in alone are neutral on survival and
+cost cash; home alone saves wages and costs a little survival. (Worth watching: ease is the one call with no cost
+shown other than slower plates — B's note that it "trades cash for nothing much" holds; with the review's habit it
+is now the strongest single call. Not changed: it would mean changing B's constants, which a player meets.)
+
+**Sim diff and byte-identity.** `git diff 8eb6b8e -- packages/sim-*/src`: A's `special.ts` and B's `calls.ts`
+(new), their command blocks, constants, types and validators, `engine.ts` (`canonicalState` + A's evening step +
+B's per-tick step), `systems/{arrival,order,kitchen,payment,finance,staffMood,stats}.ts`, `util.ts`, and the review's
+composition (`payment.ts` prices then comp; the tally's `comped`), the `comped` field in `DaySpecial`, and
+`strategies.ts` (`special-smart+caller`, the caller habits). Proof that a game using neither rule is master's: A's
+pinned hashes (60-day games and mid-service) and B's (two strategies × two seeds × three weeks + a service ticked
+one at a time) were taken on `8eb6b8e` and pass unchanged; the seven balance rows are exact; the review's test shows
+specials-only, calls-only and both reload mid-service byte-identically.
+
+## R15.8 Frame times (`scripts/perf-floor.mjs`, playtest builds, owner-planning save, service filled to 12:40, 5 s of rAF gaps, 4× CPU throttle; 3 rounds each; R14 = master `8eb6b8e` built now; quiet machine)
+
+Frames over 20 ms / vsyncs missed, mean of three rounds (JS per frame):
+
+| | R14 (`8eb6b8e`) | R15 merged, light | R15 merged, dark |
+|---|---|---|---|
+| 1024x768, 1× | 42.3 / 52.0 (9, 54, 64); JS 2.4–5.0 ms | 59.3 / 73.7 (73, 53, 52); JS 4.8–5.4 ms | 46.3 / 55.3 (31, 44, 64); JS 3.4–5.3 ms |
+| 1024x768, 4× | 92.3 / 166.7 (96, 91, 90); JS 5.3–9.4 ms | 94.7 / 177.7 (92, 93, 99); JS 7.4–8.1 ms | 85.3 / 190.3 (86, 85, 85); JS 7.1–9.6 ms |
+| 390x844, 1× | 71.0 / 84.3 (56, 103, 54); JS 3.3–5.7 ms | 57.7 / 68.0 (79, 69, 25); JS 2.9–5.9 ms | 73.7 / 98.0 (58, 96, 67); JS 4.4–7.0 ms |
+| 390x844, 4× | 77.7 / 102.3 (69, 92, 72); JS 2.6–5.1 ms | 72.0 / 93.7 (77, 49, 90); JS 3.1–4.2 ms | 97.7 / 163.3 (90, 102, 101); JS 6.0–8.9 ms |
+
+A re-check of the one row that looked worse (390×844 4×, dark 97.7 vs light 72.0, JS 6–9 ms) right after, two rounds
+each: **light 41 / 41 dropped (JS 1.9–2.8 ms), dark 43 / 43 (JS 2.7–3.3 ms)** — the same. Every row's R15 mean sits
+inside R14's own round-to-round spread on this machine today, which is wide (one R14 1024 1× round dropped 9 frames,
+another 64): the absolute numbers are far above Round 14's report (3.7 at 1024 1×), so the machine's throttled
+software raster was slower today than in Round 14 for both builds. No regression shown; C's palette is read once per
+resize, not per frame (`RestaurantView` → `readFloorPalette`), and B's pills and D's fold cost no measurable frames at
+this resolution of measurement.
+
+## R15.9 Attacks on the new features (merged build; "test" = in the suite now, "read" = by reading the code)
+
+| attack | result |
+|---|---|
+| **Special:** board price over 15 % by a hand-sent `SET_SPECIAL` (50, −5, NaN, "10") | refused (A's test); the UI offers 0 / +10 only |
+| special on a dish not on the menu / switched off | refused; switched off *after* picking → `activeSpecial` is undefined, no boost, no board price (read + A's test) |
+| special 86'd mid-service | the evening line says "never made it onto the board" (nothing plated) or "sold out at N" (A) |
+| switching special mid-service | refused: planning only (`PLANNING_ONLY`) |
+| special + set menu / Stars tasting | set-menu guests order the set and ignore the board (A); a comp on a set-menu party zeroes no single plate, its spend shrinks pro rata (B, unchanged) |
+| Empire | no dish-level menu, so no group-wide special (A's decision); the book survives a site switch (D) |
+| **Emergency order:** qty −1, 0, 1.5, NaN, 10⁶, "5" | refused ("Order at least 1 portion", "only has room for N") — `emergencyOrder` checks `Number.isInteger(qty) && qty > 0` and the van's room |
+| on day 0 / during service / in a challenge / career / as a co-op guest | refused (opening stock arrives on open; planning only; review's `OWNER_ONLY`; a guest sends only plan changes, filtered to menu/prices/rota) |
+| van cap across reload / across midnight | `emergency` is in the save (now autosaved when made) and keyed by day: reload keeps the count; a new day resets it (A) |
+| supplier credit | refused past the overdraft line (`STOCK_OVERDRAFT_LIMIT`) |
+| order then "undo" | there is no undo; a reload before the autosave reverted cash and stock together, after it keeps both (test) |
+| **Calls:** forged customer / staff ids, an unknown call kind | refused, state unchanged (test) |
+| comp the same table twice (two quick taps, or after the cooldown) | refused: a comped table no longer has a cause (`compDish` set) (test) |
+| comp after the bill is paid | refused: only "ordered, still waiting on food" tables have a cause |
+| send home the last chef / last server | allowed with the cost shown ("you'll cook yourself from now"): the owner covers, as on a day with nobody rostered; never the hands-on player's own record (excluded) |
+| call in someone already on / on a day off that's a training day | refused (only off-today staff, not training) (test) |
+| push then ease to dodge the cooldown | refused: one kitchen family, one cooldown (test) |
+| the 13th call | refused: "That's enough calls for one night" (test) |
+| calls at 4×, paused, during an event card, last tick | offered only via the sheet at 4× (B); a command at the last tick lands before the evening; no RNG drawn, so timing changes nothing else |
+| mid-service save with every call type running → reload | byte-identical, plays on identically (B's test + the review's "both" test) |
+| live co-op: a call from the guest or a third account | dropped: `checkResult` has no verb for it and only the pinned partner is heard (test `round15.review` B × E) |
+| wages maths (40 % floor, 1.5× call-in) | B's tests pin the shift cost to the penny; the evening sums use the same `shiftCall.cost` |
+| **Milestones:** earn by bad play (bust) | none rewards it (D's list); read |
+| farm by save/reload | the memo is folded once per day and autosaved with its key (D); a reload shows no second toast |
+| forged memo: everything earned, future days, unknown ids | **was accepted** (rewards unlocked from a hand-edited save) → fixed: dropped with a note, rewards follow (test) |
+| forged memo: a 100 kB line | **refused the whole save** (meta's generic check ran first) → fixed: only the book is dropped (test) |
+| 10⁶ / 1,000 entries | refused by D's schema (100 entries max) → dropped with the note (test) |
+| a reward chosen in the brand kit, then the memo removed | the brand keeps the chosen motif (its code is the save's own); nothing crashes; the editor still lists it as current — harmless, cosmetic |
+| brand code / share carrying a locked reward motif from another player | the visitor's card draws it (codes are cosmetic data); nothing unlocks on the visitor's side |
+| toast stacking | one toast per fold, never in service (D) |
+| year review on a save older than the book | "before the book began" entries (day −1); the year page lists what can be derived (D's test) |
+| **Board (E):** a score at the ceiling with calls/special | calls/special can't run in a challenge any more, so the ceiling bounds every legal run |
+| **nickname free text** | **High, fixed**: the nickname was a typed text box (letters, digits, spaces, 16) shown to other players — now on the board too, read by everyone who can open the artifact ("Call 07700900123" fits). Now chosen from a fixed list of 85 ordinary first names (`NICKS`, a `<select>`); any other value reads as "" → "A friend"/"Your friend" (tests) |
+| a board document for a future date / outside the 8-day window | not shown: rows are read per window date only (read) |
+| 8-day window across midnight / time zones | dates are the challenge's UTC dates (E's `windowDates`); a player in another zone sees the same UTC day (read) |
+| Viewer / signed-out | can read the board, can't join (rules: `fpb/{self}` write interact) — E's attacker playtest |
+| owner panel removing a document while its owner writes | Remove is a delete, not a ban: the owner's next write recreates their own document (read; rules allow it) |
+| `fpb/<other>` writes at interact | refused by the rules mock (E's attacker) |
+| Refresh hammering | at most one list read per 30 s (E) |
+| 200 friends' rows | one list query (limit 200); sorted by score then id — stable ties (read) |
+| **Co-op (E):** host leaves at lobby / mid-day / evening; guest "Keep waiting" then host returns | E's `playtest-r15e` part 3 and `playtest-coop-r14` |
+| clock skew on the 75 s / 20 s timers | the guest's "gone" timer runs on its own clock from the last change it heard (`heard.current = Date.now()`), not on the host's timestamps (read); the host's heartbeat likewise |
+| fail-closed DoS by a third party who knows the room | not triggerable by an ordinary third party: only messages with `Sender.by` null count towards the six, and only while nobody is pinned. Anyone who can send on the `interact` topics has an account (`by` set), so they're refused as "not the partner", not counted. It would take the platform sending null for a Contributor (open R14 question) |
+| **Hands-on (F):** unlock by forged bests | bests live in device storage and the save (both the player's own); a forged best unlocks a *harder* level for her own shifts — no money, stars or score elsewhere. Accepted, as F noted |
+| practice touching the restaurant or career stars | none: practice runs a standalone session, never dispatches (F's tests + playtest) |
+| level switch mid-shift to farm | the switch restarts that shift's score (pause card says so) |
+| slow motion in an owner jump-in | slows the shift's own clock; the restaurant's sim advances by the same `ticks` it always does — results are the same commands (F's goldens) |
+| live co-op guest forced into a level by a forged message | the guest's level isn't in the wire format; live guest shifts stay at the existing level (F) |
+| **Dark mode (C):** theme flip during dialogs, mid-service, mid-shift, on the postcard | Match device follows the device live and the shift re-reads its palette (C's tests); the postcard keeps its light room (test). Not scripted through every dialog this round |
+| `theme-boot.js` with corrupt storage | anything broken boots light, nonsense in Settings reads as Match device (C's tests) |
+| forced colours / print | not covered by a test this round (open, Low) |
+| Pages CSP | R15.10 |
+
+
+## R15.10 Playtests (built dists, `vite preview` 127.0.0.1; **0 page errors in every run**; shots `scratchpad/shots/r15/review/`; script `scratchpad/r15/review/phone.mjs`)
+
+1. **Phone 390×844 touch, dark (device dark, Appearance on Match device), brand-new owner game, days 1–10**, phone UI
+   only: the theme was dark on arrival; a special picked on eight mornings (rotated; one dish three days running
+   reached "day 3 on the board", tired — the script's chip match missed day 4, so "stale" was not reached by hand;
+   A's tests cover it); one rush order (day 4, after a skipped restock: "Need it tonight? … Rush it in"); calls from
+   the sheet; the evening's special line every night with honest numbers (e.g. "sold 16, against about 23 on an
+   ordinary day (£101 over its food cost, at +10%)", and "sold 2, against about 16" on two nights the floor
+   collapsed with 37–41 walk-outs — the line doesn't flatter); three milestone toasts ("In the book: …"), the book
+   from the Restaurant tab, D's hint row on 9 of 10 mornings (never day 1); postcard; a jump-in **bar shift from the
+   peek's Bar chip** (day 7; the chips fit 390 px, row's right edge at 380). Where the tab content starts (C's strip
+   with A's special up): **477–694 px** on days 1–6 after the review's chip fix (day 4 with the rush notice is the
+   tallest; 731 px before the fix, R15-7); Bigger text **497–675 px**. The evening on a day with a special, calls and a
+   new milestone: 2,900–3,900 px tall against 2,550 on day 1 (the extra is mostly the night's incidents, not the
+   Round 15 lines: the special is one line, each call one row, D's slot one line).
+   - The first run's call taps on the phone missed (the sheet's panel is below the peek; the script logged a tap that
+     hadn't happened); the script now opens the sheet from the peek and checks the panel's count. Re-runs: **push and
+     ease made from the phone sheet** (Bigger text + reduced motion run) and **push, ease, comp and send-home from the
+     tablet panel**, each with its evening line and outcome ("🧾 Comped Table 3's All-day full English (£10.95 off) ·
+     13:25 — They stayed, paid £45.60 and rated it 5★"; "🏠 Sent Patrick Wright home · 13:25 — Saved £113.45 in
+     wages; you covered as chef from 13:25"). Call-in is proven in the sim tests, not by a UI tap this round.
+2. **Tablet 1024×768 touch, light (days 1–5) and dark (days 1–3)**: Today card above the tabs (no strip at this size),
+   special, rush order (day 4), calls as above, book, postcard, 0 errors. F's `playtest-handson-r15.mjs` (390×844 and
+   1024×768): practice cook at Line, bar at Head, serve at Line (first-run callouts, slow motion for a new mechanic,
+   breakdown and "one thing to try"), the bests table, a real shift naming its level, the pause card — **48 checks,
+   all passed** (24 per size). Settings › Appearance (Light / Dark / Match device) and the challenge → board →
+   leave are covered by C's and E's tests and E's playtest; not re-scripted by the review on a tablet (see R15.11).
+3. **Friends** on the merged build: `playtest-friends.mjs` — every check passed after the nickname list (the first run
+   failed on its own typed-nickname checks, as it should), plus the review's two: **sharing earns "Open house"**, and
+   **the visitor's card shows "12 milestones reached"**. `playtest-coop-live.mjs` (0 ms, 150 ms + 20 % loss, 400 ms +
+   20 % loss): replay ok every night (296 / 296 / 247 actions), rtt 137 / 395 / 974 ms, 0 refused, 43 checks.
+   `playtest-coop-r14.mjs`: 33 checks, all passed. E's `playtest-r15e.mjs` (attacker Mallory, Viewer Viv, host leaves,
+   owner's Shared space panel): 51 checks, all passed (after moving Mallory's nickname onto the list). "Two in the
+   kitchen" is wired on both sides and covered by the review's source test; no script runs a co-op day to its evening
+   with the book open, so it isn't proven end to end in a browser (R15.11).
+4. **Saves**: all corpus saves load and play (the suite's corpus tests, A's new save included); a forged/damaged book
+   (R15-8/9) and forged hands-on bests (F's tests) as in R15.9. A v15-build save: the suite loads the R14 corpus saves
+   (no book, no level, no theme) — the book back-fills without a toast (D's test), no level on hands-on (F), theme =
+   Match device (C).
+5. **Reduced motion + Animations off + Bigger text, dark** (phone, days 1–3): 0 errors, calls from the sheet, strip
+   497–675 px.
+6. **320×568 (phone, light and dark) and 844×390** — the probe's walk at 320 px, against master's dist walked the
+   same way: `clipped` 0, the same ten screens with sideways overflow as master (the Empire screens and the
+   start picker, pre-existing), `covered` 5 (master 6), `notAtTop` 1 (master 2: the start picker's career card),
+   0 page errors. Dark adds three `contrast` hits, all the Empire tab "Money" sampled past the right edge of that
+   pre-existing overflow (the label itself reads fine in the shot). 844×390 is in the full probe (R15.6).
+7. **Pages build** (`FP_TARGET=pages`, its own preview): phone light (2 days) and dark (2 days, then 5 days: specials,
+   a rush order, calls, the book, the postcard; the board is hidden without a db): **0 CSP violations, 0 errors**.
+   A practice shift wasn't on this route (R15.11).
+
+## R15.11 Still open
+
+Carried from R14.11, with what Round 15 closed struck through:
+- Real-platform proof: the `db` rules and `room` with two real accounts on claude.ai; whether `Sender.by` can be null
+  for an admitted Contributor (now fail-closed either way, E). Real iOS Safari. Cross-engine determinism of the
+  challenge.
+- ~~New Low: nothing caps size or count inside one's own subtree~~ — E: client caps, readers refuse oversized
+  documents once per session, the owner's Shared space panel (owner write on the prefixes).
+- S14-6 partly (codes carry no secret, by design); S14-8, S14-12 (owner: custom domain, branch protection); G8, G11.
+  ~~U19 dark mode~~ — C.
+- ~~320 px dock hint cut mid-word~~ (C: wraps in its strip); ~~640×400 Decorate tab 3 px past its strip~~ (C);
+  ~~U4's bar shift only in the sheet's Jump in card~~ (C: the peek's Bar chip).
+- ~~With both morning cards up, the Menu starts two screens down~~ — C's strip; with A's special up the tab content
+  starts at 477–694 px on 390×844 (R15.10), within the first screen.
+- ~~Guest-side "host gone"~~ — E (turn-based day and live).
+
+New this round:
+- **Restaurant names are typed free text another player sees** (the visit card, the co-op guest's header). Same
+  class as the nickname High fixed here, but it has been the design since Round 12 (40 characters after
+  `cleanName`, seen only by friends given a code) and the board doesn't carry it. Owner's call: keep (friends-only)
+  or show visitors a generated name. Recorded as **High (pending the owner's decision)**, not changed this round.
+- At 320 px the Empire screens and the start picker still scroll sideways (ten screens, as on master); in dark the
+  probe reads the Empire tab label past that edge as low contrast. Low; pre-existing.
+- Forced-colours / Windows high-contrast and print: not tested this round (Low).
+- B's canvas floor pills and F's HUD inks keep the light hands-on look at night by design (C); spot-checked in
+  screenshots only (`phone-dark-*-service`, `handson/*`), not measured by the probe (it judges DOM text).
+- Not done by the review this round (said plainly): a scripted tablet pass through Settings › Appearance (each
+  option) and the daily challenge → join the board → leave (C's and E's tests and E's playtest cover them); a Pages
+  run through a practice shift; a browser run of a co-op day to its evening with the book open on both sides (the
+  wiring is source-tested); flipping the theme inside every dialog; the "stale" special reached by hand (sim-tested).
+- Calls: "ease off" (sensible) is now the strongest single call on survival at 60 seeds (95 % vs the full kit's
+  91.7 %, with less cash). Not strictly dominant, but the one to watch if a later round tunes `CALLS`.
+- A guest's "Two in the kitchen" waits in device storage for her next owner game; on a device where she has none,
+  it waits until she starts one (by design; stated here so it isn't read as lost).
+
+## R15.12 Capabilities (checked against the bundled type definitions, artifact-capabilities 0.2.96: db.d.ts, room.d.ts, user.d.ts, downloads.d.ts)
+
+E's declaration is v15's plus the board's two rules; it matches db.d.ts's "votes" pattern (a `{self}` rule with its
+prefix rule setting both `read` and `write`, `write: "owner"` on the prefix so the owner can tidy). `user` is declared
+without scopes (no `profile`: real names stay off the board) and nothing calls `profiles()` or `search()`. Every
+`db.doc(…)` / `db.collection(…)` in the game writes only under `data/users/<own id>/…` (cloud saves) or
+`fps|fpr|fpc|fpb/<own id>/…`; the only writes elsewhere are the owner panel's deletes (`lib/coop/space.ts`), which
+the rules allow the owner alone. The exact object the publisher should pass:
+
+```json
+{"db":{"rules":[{"path":"","read":"view","write":"admin"},{"path":"data/users/{self}","write":"interact"},{"path":"fps","read":"view","write":"owner"},{"path":"fps/{self}","read":"view","write":"interact"},{"path":"fpr","read":"view","write":"owner"},{"path":"fpr/{self}","read":"view","write":"interact"},{"path":"fpc","read":"view","write":"owner"},{"path":"fpc/{self}","read":"view","write":"interact"},{"path":"fpb","read":"view","write":"owner"},{"path":"fpb/{self}","read":"view","write":"interact"}]},"user":{},"downloads":true,"room":{"topics":{"fp-in":"interact","fp-st":"interact","fp-emo":"interact"}}}
+```
+
+Levels (computed with `scripts/lib/dbRules.ts` `required()`; R = read, W = write):
+
+| who | `fps`/`fpr`/`fpc`/`fpb`: own `<id>/…` | the same: someone else's | `data/users/<own id>` | someone else's `data/users` | anything else | room topics |
+|---|---|---|---|---|---|---|
+| owner | R W | R W (tidy) | R W | — (self only) | R W | send + hear |
+| Editor (`admin`) | R W | R | R W | — | R W | send + hear |
+| Contributor (`interact`) | R W | R | R W | — | R | send + hear |
+| Viewer / Commenter (`view`) | R | R | R (nothing written: can't write) | — | R | hear only |
+| signed-out / outside visitor (`view`) | R | R | — (no id) | — | R | hear only |
