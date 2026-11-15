@@ -131,14 +131,12 @@ describe("Round 15 review: how the two compose", () => {
     const paid = end.customers.find((x) => x.id === id);
     const line = day.special!;
     expect(line).toBeDefined();
-    if (line.comped) {
-      expect(line.comped).toBeLessThanOrEqual(line.sold);
-      const board = specialPrice(end.menu.find((m) => m.dishId === sp.dishId)!.price, sp.markup);
-      expect(day.perDish![sp.dishId]!.revenue).toBeLessThanOrEqual((line.sold - line.comped) * board + 1);
-    } else {
-      // the table left before paying (a walk-out books nothing): nothing to count
-      expect(paid?.stage === "paid").toBe(false);
-    }
+    // the comped party stayed and paid (its patience was topped up): exactly one comped plate, no takings for it
+    expect(line.comped).toBe(1);
+    expect(line.comped).toBeLessThanOrEqual(line.sold);
+    const board = specialPrice(end.menu.find((m) => m.dishId === sp.dishId)!.price, sp.markup);
+    expect(day.perDish![sp.dishId]!.revenue).toBeLessThanOrEqual((line.sold - line.comped!) * board + 1);
+    void paid;
     // a night with no comps never carries the field
     const plain = finish(send(morning(5, 8, true), { type: "START_SERVICE" }));
     expect(plain.history.at(-1)!.special?.comped).toBeUndefined();

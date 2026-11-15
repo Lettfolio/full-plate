@@ -50,7 +50,7 @@ describe("Round 15 (B): a game that never calls is untouched", () => {
   });
 
   it("every older strategy has no call policy; only caller/caller-*/spam-* do", () => {
-    for (const [name, st] of Object.entries(STRATEGIES)) expect(!!st.calls, name).toBe(/^(caller|spam-)/.test(name));
+    for (const [name, st] of Object.entries(STRATEGIES)) expect(!!st.calls, name).toBe(/^(caller|spam-)|\+caller$/.test(name)); // review: + special-smart+caller
   });
 });
 

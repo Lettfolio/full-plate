@@ -20,6 +20,7 @@ import { emergencyPlan, platesWith, runBefore, specialBoost, specialPrice } from
 import { expectedCovers, platesPerGuest } from "./forecast";
 import { plateCost } from "./util";
 import { CALL_KINDS, callOffers, type CallOffer } from "./calls";
+import { onFloor } from "./util";
 
 // ── strategies ──
 export type StrategyName =
@@ -406,6 +407,16 @@ export function respondToIncidents(content: ContentPack, s: GameState, half = fa
  * for the floor's reason and keeps a few habits: comp only a table close to walking out, push only a long rail, call in
  * only before the evening and with cash to spare, send home only late and quiet. "spam" takes any available offer.
  */
+/**
+ * Round 15 review: the caller's habits, tuned in one pass at 200 seeds (CONTENT-NOTES "Round 15 review"): ease off
+ * only when a chef on the floor is at 60+ fatigue (it was every quiet hour, ~1.4 a night); call someone in only with
+ * £20,000 to spare after the pay and five parties queueing (time-and-a-half call-ins were what sank the late-year
+ * runs). Push and comp habits as B left them. Strategy habits only: no constant a real player meets changed.
+ */
+const EASE_TIRED = 60;
+const CALLIN_CUSHION = 2_000_000;
+const PUSH_QUEUED = 4;
+const CALLIN_QUEUE = 5;
 export function pickCall(content: ContentPack, s: GameState, policy: NonNullable<Strategy["calls"]>): CallOffer | undefined {
   const offers = callOffers(content, s).filter((o) => !o.why && policy.kinds.includes(o.kind));
   if (policy.style === "spam") return offers[0];
@@ -415,11 +426,12 @@ export function pickCall(content: ContentPack, s: GameState, policy: NonNullable
       // a table about to walk out (patience under 25), worth saving (a party of two or more)
       case "comp": { const c = s.customers.find((x) => x.id === o.ref); return !!c && c.patience < 25 && c.partySize >= 2; }
       // a real rush: four or more orders waiting for a cook and people still at the door
-      case "push": return o.urgency >= 4 * 10 && s.customers.some((c) => c.stage === "queue");
-      case "ease": return true;
-      // once a night, a rested person, a real queue, and the money for it
-      case "callin": return s.tick <= 72 && s.cash - o.cost > 300_000 && !(s.calls?.day === s.day && s.calls.log.some((r) => r.kind === "callin"))
-        && (s.staff.find((x) => x.id === o.ref)?.fatigue ?? 100) < 60 && s.customers.filter((c) => c.stage === "queue").length >= 4;
+      case "push": return o.urgency >= PUSH_QUEUED * 10 && s.customers.some((c) => c.stage === "queue");
+      // Round 15 review (tuning pass 1): only when the chefs are really tired (it was ~1.4 an evening, every quiet hour)
+      case "ease": return s.staff.some((x) => x.role === "chef" && onFloor(x, s) && x.fatigue >= EASE_TIRED);
+      // once a night, a rested person, a real queue, and the money for it (review: a bigger cushion and queue)
+      case "callin": return s.tick <= 72 && s.cash - o.cost > CALLIN_CUSHION && !(s.calls?.day === s.day && s.calls.log.some((r) => r.kind === "callin"))
+        && (s.staff.find((x) => x.id === o.ref)?.fatigue ?? 100) < 60 && s.customers.filter((c) => c.stage === "queue").length >= CALLIN_QUEUE;
       case "home": return s.tick >= 96;
     }
   };

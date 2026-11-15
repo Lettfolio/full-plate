@@ -3,7 +3,7 @@
  * S10–S12, G9–G14), each regenerated here from a real save (no scratchpad files), now refused or contained.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { gzipSync } from "node:zlib";
 import { randomBytes } from "node:crypto";
 import type { GameState } from "@full-plate/sim-core";
@@ -413,9 +413,9 @@ describe("S1: the error page above the title", () => {
     expect(screen.getByRole("button", { name: "Save a copy to a file" })).toBeTruthy();
     expect(s.list()).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Delete Crashy" }));
-    await settle();
-    expect(s.list()).toEqual([]);
-    expect(screen.getByRole("status").textContent).toMatch(/Crashy was deleted/);
+    // R15 review: wait for the delete (it awaits a lazy chunk) instead of a fixed 60 ms, which failed under load
+    await waitFor(() => expect(s.list()).toEqual([]), { timeout: 5000 });
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/Crashy was deleted/), { timeout: 5000 });
     expect(screen.getByRole("button", { name: "Back to title" })).toBeTruthy();
   });
   it("a crash while a game is open offers Delete this game", async () => {
@@ -426,11 +426,11 @@ describe("S1: the error page above the title", () => {
     const err = console.error; console.error = () => {};
     try { render(<CrashGuard store={s}><Boom /></CrashGuard>); } finally { console.error = err; }
     fireEvent.click(screen.getByRole("button", { name: "Delete this game…" }));
-    await settle();
+    // R15 review: waitFor instead of fixed waits (the confirm and the delete wait on lazy chunks; failed under load)
+    const confirm = await screen.findByRole("button", { name: "Delete Open one" }, { timeout: 5000 });
     expect(s.list()).toHaveLength(1); // R14 (C, U2): not yet: the confirm names the game
-    fireEvent.click(screen.getByRole("button", { name: "Delete Open one" }));
-    await settle();
-    expect(s.list()).toEqual([]);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(s.list()).toEqual([]), { timeout: 5000 });
   });
 });
 
