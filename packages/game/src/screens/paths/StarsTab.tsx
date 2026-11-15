@@ -82,7 +82,7 @@ export function StarsTab({ game, meta, stars, send, onTastingMenu, onCookbook }:
           <div className="starshero__top">
             <div>
               <div className="starshero__k">{names.michelin}</div>
-              <div className="starshero__stars" aria-label={`${shownStars} star${shownStars === 1 ? "" : "s"} now`}>{[0, 1, 2].map((i) => <span key={i} className={i < shownStars ? "on" : ""}>★</span>)}</div>
+              <div className="starshero__stars" role="img" aria-label={`${shownStars} star${shownStars === 1 ? "" : "s"} now`}>{[0, 1, 2].map((i) => <span key={i} className={i < shownStars ? "on" : ""} aria-hidden="true">★</span>)}</div>
             </div>
             <div className="starshero__days">
               {out ? <><b className="starshero__num">—</b><span>out of the guide until {dateLabel(v.excludedUntil!)}</span></>

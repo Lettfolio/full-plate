@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./theme.css";
 import "./phone.css"; // Round 12 — D: phone layout (all rules behind phone-sized media queries)
+import "./dark.css"; // Round 15 — C: the dark theme (all rules behind :root[data-theme="dark"])
 import { App } from "./App";
 import { CrashGuard } from "./components/CrashGuard";
 import { getSettings } from "./lib/settings";

@@ -21,7 +21,8 @@ import { LayerCache, layerKey } from "@full-plate/handson/layers";
 import { formatPence } from "../lib/format";
 import { MAX_CANVAS_DPR, passProfile } from "../lib/perfMeter";
 import { weekdayIndex } from "../lib/calendar";
-import { readFloorPalette } from "./floorPalette";
+import { readFloorPalette, type FloorPalette } from "./floorPalette";
+import { onThemeChange } from "../lib/theme";
 import type { RoomLook } from "./decorArt";
 import { art, C, D, loadDecorArt, motion, PLAIN, setFrame, setPalette } from "./frame";
 import { aislePath, clamp, computeLayout, dist, layoutKey, lerp, type FloorDensity, type Layout, type Pt, type TableSlot } from "./layout";
@@ -83,6 +84,10 @@ export interface RenderOptions {
   density?: FloorDensity;
 }
 
+/** Round 15 (C): bumped when the page's theme flips; a view re-reads its palette at its next frame. */
+let themeEpoch = 0;
+onThemeChange(() => { themeEpoch++; });
+
 export class RestaurantView {
   private ctx: CanvasRenderingContext2D;
   private layout: Layout | null = null;
@@ -120,7 +125,12 @@ export class RestaurantView {
   /** Round 13 (B): the last frame's RenderOptions.density (pick() lays out the same room). */
   private density: FloorDensity | undefined;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  /** Round 15 (C): this view's own palette (the module-level C is set from it each frame, so two views can differ). */
+  private palette: FloorPalette | null = null;
+  private paletteEpoch = -1;
+
+  /** `look: "light"`: the postcard's room, which keeps the light look whatever the theme (floorPalette.ts). */
+  constructor(private canvas: HTMLCanvasElement, private look?: "light") {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D not available");
     this.ctx = ctx;
@@ -133,8 +143,14 @@ export class RestaurantView {
     this.canvas.width = Math.round(this.w * this.dpr);
     this.canvas.height = Math.round(this.h * this.dpr);
     this.layout = null;
-    // Round 8: theme tokens, once per resize
-    setPalette(readFloorPalette(this.canvas));
+    // Round 8: theme tokens, once per resize (Round 15: and when the theme flips, at the next frame)
+    this.readPalette();
+  }
+
+  private readPalette() {
+    this.palette = readFloorPalette(this.canvas, this.look);
+    this.paletteEpoch = themeEpoch;
+    setPalette(this.palette);
     this.paletteVersion++;
     this.stamps.clear(); this.tagW.clear();
   }
@@ -156,6 +172,8 @@ export class RestaurantView {
   }
 
   render(game: GameState, opts: RenderOptions) {
+    if (!this.palette || this.paletteEpoch !== themeEpoch) this.readPalette();
+    else setPalette(this.palette);
     this.density = opts.density;
     const L = this.ensureLayout(game);
     const dt = this.firstFrame ? 0 : clamp((opts.now - this.lastNow) / 1000, 0, 0.1);

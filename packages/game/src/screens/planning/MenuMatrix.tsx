@@ -70,30 +70,30 @@ export function MenuMatrix({ items, quadrants, names, fallbackMargin, highlight,
   return (
     <div className="matrix">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Menu matrix: popularity against margin">
-        <rect x="0" y="0" width={W / 2} height={H / 2} fill="#efe3f3" rx="10" />
-        <rect x={W / 2} y="0" width={W / 2} height={H / 2} fill="#fdf0c9" rx="10" />
-        <rect x="0" y={H / 2} width={W / 2} height={H / 2} fill="#ece6dd" rx="10" />
-        <rect x={W / 2} y={H / 2} width={W / 2} height={H / 2} fill="#dfeef7" rx="10" />
-        <line x1={W / 2} y1="0" x2={W / 2} y2={H} stroke="#fffdf8" strokeWidth="4" />
-        <line x1="0" y1={H / 2} x2={W} y2={H / 2} stroke="#fffdf8" strokeWidth="4" />
+        <rect x="0" y="0" width={W / 2} height={H / 2} fill="#efe3f3" rx="10" className="mm__q mm__q--puzzle" />
+        <rect x={W / 2} y="0" width={W / 2} height={H / 2} fill="#fdf0c9" rx="10" className="mm__q mm__q--star" />
+        <rect x="0" y={H / 2} width={W / 2} height={H / 2} fill="#ece6dd" rx="10" className="mm__q mm__q--dog" />
+        <rect x={W / 2} y={H / 2} width={W / 2} height={H / 2} fill="#dfeef7" rx="10" className="mm__q mm__q--ploughhorse" />
+        <line x1={W / 2} y1="0" x2={W / 2} y2={H} stroke="#fffdf8" strokeWidth="4" className="mm__rule" />
+        <line x1="0" y1={H / 2} x2={W} y2={H / 2} stroke="#fffdf8" strokeWidth="4" className="mm__rule" />
         <g fontFamily="Fredoka, Nunito, sans-serif" fontSize="16" fontWeight="600">
-          <text x="10" y="22" fill="#6a3f7d">Puzzles</text>
-          <text x={W - 10} y="22" fill="#8a5a0b" textAnchor="end">Stars ★</text>
-          <text x="10" y={H - 20} fill="#6b6157">Dogs</text>
-          <text x={W - 10} y={H - 20} fill="#2d6788" textAnchor="end">Plough-horses</text>
+          <text x="10" y="22" fill="#6a3f7d" className="mm__t--puzzle">Puzzles</text>
+          <text x={W - 10} y="22" fill="#8a5a0b" textAnchor="end" className="mm__t--star">Stars ★</text>
+          <text x="10" y={H - 20} fill="#6b6157" className="mm__t--dog">Dogs</text>
+          <text x={W - 10} y={H - 20} fill="#2d6788" textAnchor="end" className="mm__t--ploughhorse">Plough-horses</text>
         </g>
-        <g fontFamily="Nunito, sans-serif" fontSize="14" fontWeight="800" fill="#5c534a">
+        <g fontFamily="Nunito, sans-serif" fontSize="14" fontWeight="800" fill="#5c534a" className="mm__axis">
           <text x={W / 2} y={H - 4} textAnchor="middle">more popular →</text>
-          <text transform={`translate(16 ${H * 0.3}) rotate(-90)`} textAnchor="middle" dy="0" paintOrder="stroke" stroke="#efe3f3" strokeWidth={3}>more margin →</text>
+          <text transform={`translate(16 ${H * 0.3}) rotate(-90)`} textAnchor="middle" dy="0" paintOrder="stroke" stroke="#efe3f3" strokeWidth={3} className="mm__halo--puzzle">more margin →</text>
         </g>
         {placed.map(({ m, cx, cy }) => {
           const q = quadrants[m.dishId] ?? "dog";
           const hl = highlight === m.dishId;
           return (
             <g key={m.dishId} onMouseEnter={() => onHover?.(m.dishId)} onMouseLeave={() => onHover?.(null)} style={{ cursor: "default" }}>
-              <circle cx={cx} cy={cy} r={hl ? 11 : 8} fill={QUADRANT[q].colour} stroke="#2b2622" strokeWidth={hl ? 3 : 2} />
+              <circle cx={cx} cy={cy} r={hl ? 11 : 8} fill={QUADRANT[q].colour} stroke="#2b2622" strokeWidth={hl ? 3 : 2} className="mm__dot" />
               {(hl || labelAt.has(m.dishId)) && (
-                <text x={labelAt.get(m.dishId)?.x ?? Math.max(60, Math.min(W - 60, cx))} y={labelAt.get(m.dishId)?.y ?? cy - 13} textAnchor="middle" fontFamily="Nunito, sans-serif" fontSize="14.5" fontWeight="800" fill="#2b2622" paintOrder="stroke" stroke="#fffdf8" strokeWidth="3">
+                <text x={labelAt.get(m.dishId)?.x ?? Math.max(60, Math.min(W - 60, cx))} y={labelAt.get(m.dishId)?.y ?? cy - 13} textAnchor="middle" fontFamily="Nunito, sans-serif" fontSize="14.5" fontWeight="800" fill="#2b2622" paintOrder="stroke" stroke="#fffdf8" strokeWidth="3" className="mm__label">
                   {shortName(names[m.dishId] ?? m.dishId)}
                 </text>
               )}
@@ -101,7 +101,7 @@ export function MenuMatrix({ items, quadrants, names, fallbackMargin, highlight,
           );
         })}
         {noSales && (
-          <text x={W / 4} y={H - 30} textAnchor="middle" fontFamily="Nunito, sans-serif" fontSize="14" fontWeight="700" fill="#5c534a">
+          <text x={W / 4} y={H - 30} textAnchor="middle" fontFamily="Nunito, sans-serif" fontSize="14" fontWeight="700" fill="#5c534a" className="mm__axis">
             No sales yet: margin only
           </text>
         )}

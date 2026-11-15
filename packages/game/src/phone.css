@@ -178,10 +178,10 @@
   /* the menu matrix as a ranked list (screens/planning/MenuMatrixList.tsx) */
   html .mmlist { display: flex; flex-direction: column; gap: 14px; }
   html .mmlist__group { border: 1.5px solid var(--border-subtle); border-radius: var(--radius-md); padding: 10px 12px 12px; background: var(--surface-panel); }
-  html .mmlist__group--star { background: #fdf0c9; }
-  html .mmlist__group--ploughhorse { background: #dfeef7; }
-  html .mmlist__group--puzzle { background: #efe3f3; }
-  html .mmlist__group--dog { background: #ece6dd; }
+  html .mmlist__group--star { background: var(--cheer); }
+  html .mmlist__group--ploughhorse { background: var(--sky-wash); }
+  html .mmlist__group--puzzle { background: var(--plum-wash); }
+  html .mmlist__group--dog { background: var(--quiet-wash); }
   html .mmlist__head { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-h3); }
   html .mmlist__dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
   html .mmlist__count { margin-left: auto; font-size: var(--fs-sm); color: var(--ink-soft); font-weight: 800; }
@@ -312,7 +312,7 @@
     display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 14px; font: inherit; font-size: var(--fs-sm); font-weight: 800;
     color: var(--ink); background: var(--surface-panel); border: 1.5px solid var(--border-strong); border-radius: 999px; cursor: pointer; text-align: left;
   }
-  html .servsheet__jump--loud { background: var(--basil-deep); border-color: var(--basil-deep); color: #fff; }
+  html .servsheet__jump--loud { background: var(--basil-deep); border-color: var(--basil-deep); color: var(--on-fill); }
   html .servsheet__jumplabel { white-space: nowrap; }
   html .servsheet__jumpnote { margin-left: auto; font-weight: 600; font-size: var(--fs-xs); opacity: 0.9; text-align: right; }
   html .servsheet__jump:focus-visible { outline: 3px solid var(--sky-deep); outline-offset: 2px; }
@@ -321,6 +321,45 @@
      (the tab bar, dialogs and the hands-on frame already add the insets) */
   html .status-wrap { padding-top: env(safe-area-inset-top, 0px); }
   html .servsheet__peek { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+
+  /* ── Round 15 — C ─────────────────────────────────────────────────────────────────────────────────────────── */
+  /* The morning strip (Planning.tsx `.morning`): the gossip, Today and Try cards side by side in one row she swipes
+     (scroll-snap; the next card peeks in at the right edge), instead of a stack two screens tall above the tabs.
+     Each card keeps its own content and buttons; the row is as tall as its tallest card. */
+  html .morning:not(:empty) {
+    display: flex; align-items: flex-start; gap: 10px; margin: 0 -16px 10px; padding: 2px 16px 6px;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 16px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  html .morning::-webkit-scrollbar { display: none; }
+  html .morning > *, html .morning > .planning__notices > *, html .morning .today__row {
+    flex: 0 0 calc(100% - 30px); min-width: 0; margin: 0; scroll-snap-align: start;
+  }
+  html .morning > :only-child { flex-basis: 100%; }
+  /* each notice and each Today row is a card of its own in the row; what needs her first comes first */
+  html .morning > .planning__notices, html .morning .today, html .morning .today__list { display: contents; }
+  html .morning > .planning__notices > * { order: 1; }
+  html .morning .today__k { display: none; }
+  html .morning .today__row { order: 2; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px 10px; padding: 10px 12px;
+    background: var(--surface-panel); border: 1.5px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: var(--elev-1); }
+  html .morning .today__row > div { flex: 1 1 calc(100% - 60px); }
+  html .morning .trycard { order: 3; }
+  html .morning .gossip { order: 4; align-content: flex-start; }
+  html .morning .gossip__line { flex-basis: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  html .morning .gossip:has(.gossip__week) .gossip__line { -webkit-line-clamp: unset; display: block; }
+  html .morning .trycard__body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  html .morning .trycard__icon { display: none; }
+  /* the day's beats on one line: the beats still to come show their icon only (the list's label names all three) */
+  html .planning__bar .dayrhythm__beat:not(.is-now) { padding-right: 3px; }
+  /* the peek's hands-on chips: Cook / Serve it yourself, and the bar beside it (Service.tsx PeekJumpIn) */
+  html .servsheet__jumps { display: flex; gap: 8px; min-width: 0; }
+  html .servsheet__jumps > .servsheet__jump:first-child { flex: 1 1 auto; min-width: 0; }
+  html .servsheet__jump--bar { flex: none; padding: 4px 14px 4px 10px; }
+  /* the dock's hints: a long one wraps onto two lines inside the strip instead of running past its edge mid-word, and
+     the strip snaps hint by hint */
+  html .actiondock .openbar__hints { scroll-snap-type: x proximity; }
+  html .actiondock .openbar__hints > * { white-space: normal; max-width: 100%; scroll-snap-align: start; }
+  html .planning__bar .dayrhythm__beat:not(.is-now) .dayrhythm__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 /* A phone held sideways: very little height, plenty of width. */

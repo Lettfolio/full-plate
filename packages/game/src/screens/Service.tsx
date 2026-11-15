@@ -683,9 +683,14 @@ export function peekJumpRole(game: GameState): { role: "chef" | "server"; label:
 function PeekJumpIn({ game, onJumpIn }: { game: GameState; onJumpIn: (role: "chef" | "server" | "bar") => void }) {
   const j = peekJumpRole(game);
   return (
-    <button type="button" className={`servsheet__jump ${j.loud ? "servsheet__jump--loud" : ""}`} onClick={() => onJumpIn(j.role)}>
-      <Icon name="chefHat" size={20} /><span className="servsheet__jumplabel">{j.label}</span><span className="servsheet__jumpnote">for the rest of tonight</span>
-    </button>
+    <div className="servsheet__jumps">{/* R15-C: the bar shift from the peek too (it was only in the sheet's Jump in card) */}
+      <button type="button" className={`servsheet__jump ${j.loud ? "servsheet__jump--loud" : ""}`} onClick={() => onJumpIn(j.role)}>
+        <Icon name="chefHat" size={20} /><span className="servsheet__jumplabel">{j.label}</span><span className="servsheet__jumpnote">for the rest of tonight</span>
+      </button>
+      <button type="button" className="servsheet__jump servsheet__jump--bar" aria-label="Run the bar yourself, for the rest of tonight" onClick={() => onJumpIn("bar")}>
+        <Icon name="glass" size={20} /><span aria-hidden="true">Bar</span>
+      </button>
+    </div>
   );
 }
 

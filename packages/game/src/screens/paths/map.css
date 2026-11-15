@@ -241,7 +241,7 @@
 .starpin__stars { color: var(--ink-faint); letter-spacing: 1px; font-size: 15px; }
 .starpin__stars .on { color: var(--star); text-shadow: 0 1px 0 var(--star-edge); }
 .district--season { box-shadow: inset 0 0 0 3px var(--plum); }
-.district__season { font-size: var(--fs-micro); font-weight: 800; color: #fff; background: var(--plum); padding: 1px 8px; border-radius: 999px; }
+.district__season { font-size: var(--fs-micro); font-weight: 800; color: var(--on-fill); background: var(--plum); padding: 1px 8px; border-radius: 999px; }
 .starsmap__rumours { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .starsmap__rumours li { background: var(--cream); border-radius: 8px; padding: 6px 8px; }
 

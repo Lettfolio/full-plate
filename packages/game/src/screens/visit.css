@@ -45,7 +45,7 @@
 .visitstars__btn:focus-visible, .emotes__btn:focus-visible { outline: 3px solid var(--sky-deep); outline-offset: 2px; }
 .visitpicks { display: flex; flex-wrap: wrap; gap: 8px; }
 .visitpicks__btn { font-size: var(--fs-sm); box-shadow: none; border-color: var(--line-strong); }
-.visitpicks__btn[aria-pressed="true"] { background: var(--basil); border-color: var(--basil-deep); color: #fff; }
+.visitpicks__btn[aria-pressed="true"] { background: var(--basil); border-color: var(--basil-deep); color: var(--on-fill); }
 
 /* ── co-op: emotes ── */
 .emotes { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -105,4 +105,4 @@
 .cooplive__emotebtn { gap: 6px; box-shadow: var(--shadow); }
 .cooparm { background: var(--sky-wash, var(--paper)); border: 1px solid var(--sky); border-radius: var(--r-sm); padding: 10px; }
 .cooparm__roles { display: flex; flex-wrap: wrap; gap: 6px; }
-.cooparm__roles .btn[aria-pressed="true"] { background: var(--basil); border-color: var(--basil-deep); color: #fff; }
+.cooparm__roles .btn[aria-pressed="true"] { background: var(--basil); border-color: var(--basil-deep); color: var(--on-fill); }

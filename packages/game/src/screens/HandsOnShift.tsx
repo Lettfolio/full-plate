@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointer
 import { Term } from "../components/Term";
 import type { ContentPack, GameState } from "@full-plate/sim-core";
 import {
-  botInput, createInputSource, createSession, hitTest, nextHint, padToMin, railSlotRect, railTagRect, readPalette, render, shiftTempo, stationRect, summarise,
+  botInput, createInputSource, createSession, hitTest, nextHint, padToMin, railSlotRect, railTagRect, render, shiftTempo, stationRect, summarise,
   updateSession, yourStations, type HandsOnResult, type HandsOnRole, type HandsOnSession, type HandsOnView, type InputSource, type Rect, type ShiftSummary,
   type Palette, type StationPlan,
 } from "@full-plate/handson";
@@ -16,6 +16,8 @@ import { prefsStorage } from "../lib/storage";
 import { getSettings } from "../lib/settings";
 import { BUZZ, buzz } from "../lib/haptics";
 import { brandLook, canvasBrand } from "../canvas/brand";
+import { readShiftPalette } from "../canvas/artPalette"; // R15-C
+import { onThemeChange } from "../lib/theme"; // R15-C
 import { layoutView, markPhoneHowToSeen, phoneHowToSeen, useHandsOnLayout, type HandsOnLayout } from "./handsonPhone";
 import { HandsOnHowTo, phoneHowToCards } from "./HandsOnHowTo";
 import "./handson-phone.css";
@@ -170,13 +172,13 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
     let lastHud = 0;
     let alive = true;
     // Round 8: theme colours read from the canvas once per resize; dpr capped at 2; `?perf=1` frame counter.
-    let palette: Palette = readPalette(canvas);
+    let palette: Palette = readShiftPalette(canvas); // R15-C: + the theme's art colours (canvas/artPalette.ts)
     const perf = perfEnabled() ? createPerfMeter("handson") : undefined;
     const resize = () => {
       if (!wrapRef.current) return;
       const r = wrapRef.current.getBoundingClientRect();
       const dpr = canvasDpr();
-      palette = readPalette(canvas);
+      palette = readShiftPalette(canvas);
       canvas.width = Math.round(r.width * dpr);
       canvas.height = Math.round(r.height * dpr);
       canvas.style.width = `${r.width}px`;
@@ -251,7 +253,9 @@ export function HandsOnShift({ game, role, playerStaffId, station, jumpIn, look,
     }
     canvas.focus();
     force((x) => x + 1); // the onboarding's steps and spotlight need the session: draw them now, not at the next HUD tick
+    const offTheme = onThemeChange(() => { palette = readShiftPalette(canvas); }); // R15-C
     return () => {
+      offTheme(); // R15-C
       alive = false;
       cancelAnimationFrame(raf);
       ro.disconnect();

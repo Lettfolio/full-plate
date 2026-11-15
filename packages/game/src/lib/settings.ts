@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { prefsStorage } from "./storage";
+import { applyTheme, type ThemePref } from "./theme";
 
 /** Player preferences (not part of the save). Stored in localStorage; every read/write survives blocked storage. */
 export interface Settings {
@@ -39,6 +40,11 @@ export interface Settings {
    * the hands-on shift. Only while Sound (above) is on too.
    */
   haptics: boolean;
+  /**
+   * Round 15 (C, U19): Settings › Appearance — "light", "dark" or "auto" (Match device, the default). lib/theme.ts sets
+   * `data-theme` on <html>; public/assets/theme-boot.js reads this field before the first paint.
+   */
+  theme: ThemePref;
 }
 
 export type UnderlineTerms = "first" | "always";
@@ -46,7 +52,7 @@ export type UnderlineTerms = "first" | "always";
 export type TextSize = "normal" | "large";
 
 export const SETTINGS_KEY = "full-plate:settings:v1";
-export const DEFAULT_SETTINGS: Settings = { autoPause: true, defaultSpeed: 1, sound: true, textSize: "normal", noGrownUpDrinks: false, speedPicked: false, underlineTerms: "first", animations: true, musicVolume: 0.4, sfxVolume: 0.8, haptics: true };
+export const DEFAULT_SETTINGS: Settings = { autoPause: true, defaultSpeed: 1, sound: true, textSize: "normal", noGrownUpDrinks: false, speedPicked: false, underlineTerms: "first", animations: true, musicVolume: 0.4, sfxVolume: 0.8, haptics: true, theme: "auto" };
 
 function read(): Settings {
   try {
@@ -71,6 +77,7 @@ function normalize(p: Partial<Settings>): Settings {
       musicVolume: volume(p.musicVolume, DEFAULT_SETTINGS.musicVolume),
       sfxVolume: volume(p.sfxVolume, DEFAULT_SETTINGS.sfxVolume),
       haptics: typeof p.haptics === "boolean" ? p.haptics : DEFAULT_SETTINGS.haptics,
+      theme: p.theme === "light" || p.theme === "dark" ? p.theme : "auto",
     };
 }
 
@@ -90,6 +97,7 @@ export function getSettings(): Settings {
     current = typeof window === "undefined" ? DEFAULT_SETTINGS : read();
     applyTextSize(current.textSize);
     applyMotion(current.animations);
+    applyTheme(current.theme);
   }
   return current;
 }
@@ -99,6 +107,7 @@ export function setSettings(patch: Partial<Settings>): void {
   try { prefsStorage().setItem(SETTINGS_KEY, JSON.stringify(current)); } catch { /* storage blocked: keep in memory */ }
   applyTextSize(current.textSize);
   applyMotion(current.animations);
+  applyTheme(current.theme);
   for (const l of listeners) l();
   changeHook?.();
 }
@@ -111,6 +120,7 @@ export function adoptSettings(p: Partial<Settings>): void {
   try { prefsStorage().setItem(SETTINGS_KEY, JSON.stringify(current)); } catch { /* keep in memory */ }
   applyTextSize(current.textSize);
   applyMotion(current.animations);
+  applyTheme(current.theme);
   for (const l of listeners) l();
 }
 

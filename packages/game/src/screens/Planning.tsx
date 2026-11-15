@@ -214,6 +214,10 @@ export function Planning({ game, send, tab, onTab: pickTab, goalsJustDone = [], 
         <div className="planning__help"><HelpPopover /></div>
       </div>
       {/* Round 12 (E): not on the wide Empire / Stars tabs, which need the height for their maps and tracks. */}
+      {/* R15-C: the morning strip — on a phone the morning's notices, the Today and Try cards and the gossip are one
+          swipeable row (phone.css "Round 15 — C"); elsewhere `display: contents`, so nothing moves. C wraps, A fills:
+          the cards are untouched. */}
+      <div className="morning" data-testid="morning-strip">
       {meta?.mode !== "career" && !wide && <ChunkBack to={null}><Suspense fallback={null}><GossipTicker game={game} meta={meta} /></Suspense></ChunkBack>}
       {/* Round 14 review: the Today card (F) first, then the Try card (E) — at most these two above the tabs */}
       {meta?.mode !== "career" && !wide && !opening && game.phase === "planning" && <ChunkBack to={null}><Suspense fallback={null}><TodayCard game={game} meta={meta} send={send} onTab={setTab} /></Suspense></ChunkBack>}
@@ -251,6 +255,7 @@ export function Planning({ game, send, tab, onTab: pickTab, goalsJustDone = [], 
           {(game.ownerFatigue ?? 0) >= OWNER_FATIGUE_WARNING && <FatigueNote fatigue={game.ownerFatigue ?? 0} onHire={() => setTab("staff")} hireLabel={hire.text} />}
         </div>
       )}
+      </div>{/* R15-C: end of the morning strip */}
       <div className={`planning__body ${hasGoals && !wide ? "planning__body--goals" : ""}`}>
         {hasGoals && !wide && (
           <aside className="planning__side" aria-label="Goals">
