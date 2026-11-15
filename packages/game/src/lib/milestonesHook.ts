@@ -31,13 +31,16 @@ export function useMilestonesMemo(
   // Review (D × E): a moment noted with no owner game open (a co-op guest comes in from the title screen) waits in
   // storage for the next owner game whose book has started; one with a game open is noted at once.
   const ready = on && !!meta.milestones;
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
   useEffect(() => {
     if (!ready) return;
     for (const id of takePending()) noteRef.current(id);
   }, [ready]);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const h = (e: Event) => { const id = (e as CustomEvent<unknown>).detail; if (id === "friends_share" || id === "friends_coop") { noteRef.current(id); takePending(); } };
+    // a game whose book has started takes the moment now; otherwise it stays pending until the book starts
+    const h = (e: Event) => { const id = (e as CustomEvent<unknown>).detail; if ((id === "friends_share" || id === "friends_coop") && readyRef.current) { noteRef.current(id); takePending(); } };
     window.addEventListener(NOTE_EVENT, h);
     return () => window.removeEventListener(NOTE_EVENT, h);
   }, []);

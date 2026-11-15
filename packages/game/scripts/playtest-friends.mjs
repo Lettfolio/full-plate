@@ -62,6 +62,11 @@ try {
   const shareCode = (await a.locator(".visitcard .visitcode").innerText()).trim();
   check(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/.test(shareCode), `share code shown (${shareCode})`);
   await shot(a, "owner-shared-code");
+  // Round 15 review (D × E): sharing earns "Open house" (the book back-fills on load, so the toast comes once it has)
+  check(await until(async () => /Open house/.test(await a.locator("body").innerText()), 12000) || await (async () => {
+    await a.getByRole("button", { name: "Open the book" }).first().click(); await a.waitForTimeout(800);
+    const t = await a.locator("body").innerText(); await a.keyboard.press("Escape"); await a.waitForTimeout(300); return /Open house[\s\S]{0,80}(Day|before)/.test(t);
+  })(), "sharing earns \"Open house\" (toast or the book)");
 
   log("2. visit");
   await boot(b, null);
@@ -77,6 +82,8 @@ try {
   await b.waitForTimeout(700);
   await shot(b, "visitor-room");
   check(await b.locator("canvas.visitroom__canvas").isVisible(), "room canvas drawn");
+  const ms = await b.getByTestId("visit-milestones").innerText().catch(() => "");
+  check(/^\d+ milestones? reached$/.test(ms.trim()), `the visit card shows the book's count (${ms.trim()})`);
   await b.locator(".visit__leave").scrollIntoViewIfNeeded();
   await b.getByRole("button", { name: "4 stars" }).click();
   await b.getByRole("button", { name: "Lovely room" }).click();

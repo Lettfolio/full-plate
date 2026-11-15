@@ -64,7 +64,7 @@ try {
     await store.as("u_bob").set("fpb/u_bob", { kind: "fp-board", v: 1, nick: "Bob", d: row(1820) });
     await store.as("u_cat").set("fpb/u_cat", { kind: "fp-board", v: 1, nick: "Cat", d: { [TODAY]: { s: 2450, f: 87, c: CV, m: 1 } } });
     // Mallory: an impossible score, a stuffed marker (200 kB), and a board document padded past its cap
-    await store.as("u_mallory").set("fpb/u_mallory", { kind: "fp-board", v: 1, nick: "Mallory", d: row(131071) });
+    await store.as("u_mallory").set("fpb/u_mallory", { kind: "fp-board", v: 1, nick: "Omar", d: row(131071) });
     await store.as("u_mallory").set("fps/u_mallory", { kind: "fp-pub", v: 2, pad: "x".repeat(200_000) });
     await store.as("u_mal2").set("fpb/u_mal2", { kind: "fp-board", v: 1, nick: "Padded", d: row(10), pad: "y".repeat(30_000) });
     // and Mallory can't touch Bob's row; Viv (a Viewer) can't post at all
@@ -78,9 +78,10 @@ try {
     await a.getByRole("button", { name: "Today's challenge" }).click();
     const board = a.getByTestId("challenge-board");
     await board.waitFor();
-    check(await until(async () => /Cat/.test(await board.innerText()) && /Bob/.test(await board.innerText())), "Bob and Cat are on the board");
+    const listText = async () => (await board.locator(".challenge__boardlist").allInnerTexts()).join("\n"); // R15 review: the nickname <select> lists every name too
+    check(await until(async () => /Cat/.test(await listText()) && /Bob/.test(await listText())), "Bob and Cat are on the board");
     check(/What each friend's game reported/.test(await board.innerText()), "the honest label is there");
-    check(!/Mallory|Padded/.test(await board.innerText()), "Mallory's impossible score and the padded document are left out");
+    check(!/Omar|Padded/.test(await listText()), "Mallory's impossible score and the padded document are left out");
     check(/1 score left out/.test(await board.innerText()), "the left-out count says so");
     await board.scrollIntoViewIfNeeded();
     await shot(a, vp, "board-before-join");
@@ -122,14 +123,14 @@ try {
     await spaceRow.getByRole("button", { name: "Look at what friends have stored" }).click();
     const panel = o.getByTestId("shared-space");
     await panel.waitFor();
-    check(await until(async () => /Mallory/.test(await panel.innerText())), "the panel lists Mallory by her nickname");
+    check(await until(async () => /Omar/.test(await panel.innerText())), "the panel lists Mallory by her nickname (Omar: R15 review, names come from the list)");
     check(/too big/.test(await panel.innerText()), "her stuffed marker is flagged too big");
     await panel.scrollIntoViewIfNeeded();
     await shot(o, vp, "shared-space-panel");
-    await panel.getByRole("button", { name: "Remove Mallory's documents" }).click();
+    await panel.getByRole("button", { name: "Remove Omar's documents" }).click();
     await panel.getByRole("button", { name: "Yes, remove" }).click();
     check(await until(async () => !store.docs.has("fps/u_mallory") && !store.docs.has("fpb/u_mallory")), "Remove deletes Mallory's marker and board row");
-    check(await until(async () => !/Mallory/.test(await panel.innerText())), "she's gone from the list");
+    check(await until(async () => !/Omar/.test(await panel.innerText())), "she's gone from the list");
     check(store.docs.has("fpb/u_bob") && store.docs.has("fpb/u_cat"), "everyone else's documents are untouched");
     check(await noSideways(o), "no sideways scroll with the panel open");
     await shot(o, vp, "shared-space-removed");

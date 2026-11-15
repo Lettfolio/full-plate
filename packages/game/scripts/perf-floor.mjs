@@ -14,7 +14,7 @@
  *   node scripts/perf-floor.mjs                         # dist-playtest/ (R14: built for you), 1024x768 and 390x844m, 1× and 4×, 2 runs each
  *   FP_DIST=/path/to/other/dist node scripts/perf-floor.mjs --label base   # a playtest build (FP_PLAYTEST=1 vite build)
  * Env: FP_PERF_VIEWPORTS ("1024x768,390x844m"), FP_PERF_SPEEDS ("1,4"), FP_PERF_RUNS (2), FP_PERF_SECONDS (5),
- *      FP_PERF_THROTTLE (4), FP_PERF_JSON (write the results there), plus harness.mjs's FP_URL / FP_DIST / FP_PORT.
+ *      FP_PERF_THROTTLE (4), FP_PERF_THEME (light; "dark": Round 15 review), FP_PERF_JSON (write the results there), plus harness.mjs's FP_URL / FP_DIST / FP_PORT.
  * --bench: the renderer alone on a fixed, deterministic state (see below): ms per frame, no app around it.
  * Flags: --passes (the per-pass profile too), --label <name> (printed with the table), --shots <dir> (a paused-frame
  *        PNG of the floor per viewport, for a before/after pixel diff), --trace <dir> (a Chromium trace of each first
@@ -146,7 +146,8 @@ try {
   for (const vp of VIEWPORTS) {
     for (const sp of SPEEDS) {
       for (let run = 0; run < RUNS; run++) {
-        const ctx = await browser.newContext(contextFor(vp, { deviceScaleFactor: 1, hasTouch: true }));
+        // Round 15 review: FP_PERF_THEME=dark runs with the device in dark mode (Appearance: Match device, the default)
+        const ctx = await browser.newContext({ ...contextFor(vp, { deviceScaleFactor: 1, hasTouch: true }), colorScheme: process.env.FP_PERF_THEME === "dark" ? "dark" : "light" });
         const page = await ctx.newPage();
         const errors = [];
         page.on("pageerror", (e) => errors.push(String(e)));
