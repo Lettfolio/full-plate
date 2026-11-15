@@ -10,6 +10,9 @@ import { loadFriends } from "../../lib/coop/flag";
 // Round 12 (G): share this restaurant, its visitors, and the co-op invite (lazy).
 const VisitShareCard = lazyRetry(() => loadFriends().then((m) => ({ default: m.VisitShareCard })));
 
+// R15-D: the book of firsts' entry (its own chunk; the book opens from it).
+const MilestonesCard = lazyRetry(() => import("../Milestones").then((m) => ({ default: m.MilestonesCard })));
+
 // Round 12 (B): the brand kit card (and its editor sheet and the postcard) is its own chunk.
 const BrandCard = lazyRetry(() => import("./BrandTab").then((m) => ({ default: m.BrandCard })));
 
@@ -54,6 +57,7 @@ export function RestaurantTab({ game, send, meta, onBrand }: Props) {
       {meta && <Suspense fallback={null}><BrandCard game={game} meta={meta} onBrand={onBrand} /></Suspense>}
       {/* Round 12 (E): the chef across the road and the Regulars book. */}
       <div className="voices-row"><RivalCard game={game} memo={meta?.voices} /><RegularsCard game={game} memo={meta?.voices} /></div>
+      {/* R15-D */}{meta && <Suspense fallback={null}><MilestonesCard game={game} meta={meta} /></Suspense>}
       <Suspense fallback={null}><VisitShareCard game={game} brand={meta?.brand} /></Suspense>
     </div>
   );

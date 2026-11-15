@@ -32,9 +32,9 @@ const LIGHT = ["#e0a41f", "#f5d77a", "#9fd8b8", "#b9a3e3", "#e58fa5", "#f6ead2",
 const UNIFORM_COLOURS = ["#2f3133", "#24345c", "#3f7d4e", "#9e2a3a", "#5b3a29", "#1f7a7a", "#7a3e6c", "#c4412b"];
 
 export const SHAPE_NAMES: Record<Shape, string> = { circle: "Circle", shield: "Shield", badge: "Rosette", plate: "Plate", square: "Tile", ribbon: "Ribbon", hexagon: "Hexagon", arch: "Arch" };
-export const MOTIF_NAMES: Record<Motif, string> = { cutlery: "Knife and fork", chefhat: "Chef's hat", flame: "Flame", leaf: "Leaf", star: "Star", fish: "Fish", cup: "Coffee cup", chilli: "Chilli", noodles: "Noodle bowl", glass: "Glass", whisk: "Whisk", pizza: "Pizza slice", cake: "Cupcake", bread: "Loaf" };
+export const MOTIF_NAMES: Record<Motif, string> = { cutlery: "Knife and fork", chefhat: "Chef's hat", flame: "Flame", leaf: "Leaf", star: "Star", fish: "Fish", cup: "Coffee cup", chilli: "Chilli", noodles: "Noodle bowl", glass: "Glass", whisk: "Whisk", pizza: "Pizza slice", cake: "Cupcake", bread: "Loaf", trophy: "Trophy", heart: "Heart", crown: "Crown" };
 export const LETTER_NAMES: Record<Letter, string> = { rounded: "Rounded", strong: "Strong", caps: "Sign caps", slanted: "Slanted" };
-export const UNIFORM_NAMES: Record<Brand["uniform"], string> = { apron: "Apron", tee: "T-shirt", shirt: "Shirt", waistcoat: "Waistcoat" };
+export const UNIFORM_NAMES: Record<Brand["uniform"], string> = { apron: "Apron", tee: "T-shirt", shirt: "Shirt", waistcoat: "Waistcoat", bistro: "Bistro" };
 export const MENU_NAMES: Record<Brand["menu"], string> = { classic: "Classic", modern: "Modern", chalkboard: "Chalkboard" };
 
 // ── colour maths ──
@@ -132,6 +132,10 @@ const MOTIF_ART: Record<Motif, MotifArt> = {
   pizza: { fill: ["M50 80L24 30Q50 16 76 30Z"], dots: [[44, 38, 5, "primary"], [57, 44, 5, "primary"], [49, 58, 4.5, "primary"]] },
   cake: { fill: ["M31 52H69L63 78H37Z", "M28 53C28 34 72 34 72 53Z"], dots: [[50, 30, 5.5, "primary"]] },
   bread: { fill: ["M22 62C22 38 78 38 78 62V72H22Z"], line: ["M38 46L34 58", "M52 44L48 58", "M66 46L62 58"] },
+  // Round 15 (D): the book of firsts' pictures (lib/milestoneRewards.ts)
+  trophy: { fill: ["M32 22H68V38C68 50 60 58 50 58C40 58 32 50 32 38Z", "M42 72H58L56 62H44Z", "M36 72H64V80H36Z"], line: ["M32 28H24Q22 42 34 46", "M68 28H76Q78 42 66 46"] },
+  heart: { fill: ["M50 78C30 64 20 52 20 40C20 30 28 23 37 23C43 23 47 26 50 31C53 26 57 23 63 23C72 23 80 30 80 40C80 52 70 64 50 78Z"] },
+  crown: { fill: ["M22 70L18 32L36 48L50 24L64 48L82 32L78 70Z", "M22 72H78V80H22Z"], dots: [[50, 22, 4.5, "primary"], [18, 30, 4, "primary"], [82, 30, 4, "primary"]] },
 };
 
 const SHAPE_ART: Record<Shape, string> = {

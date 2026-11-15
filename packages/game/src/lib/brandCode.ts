@@ -14,11 +14,18 @@ export const MOTIFS = ["cutlery", "chefhat", "flame", "leaf", "star", "fish", "c
 export const LETTERS = ["rounded", "strong", "caps", "slanted"] as const;
 export const UNIFORMS = ["apron", "tee", "shirt", "waistcoat"] as const;
 export const MENUS = ["classic", "modern", "chalkboard"] as const;
+/**
+ * Round 15 (D): pictures and a uniform the book of firsts unlocks (lib/milestoneRewards.ts). Kept out of MOTIFS and
+ * UNIFORMS so every restaurant's default brand (picked by index from those lists) stays exactly as it was; a code that
+ * names one parses everywhere, and an older build shows its fallback instead.
+ */
+export const REWARD_MOTIFS = ["trophy", "heart", "crown"] as const;
+export const REWARD_UNIFORMS = ["bistro"] as const;
 
 export type Shape = (typeof SHAPES)[number];
-export type Motif = (typeof MOTIFS)[number];
+export type Motif = (typeof MOTIFS)[number] | (typeof REWARD_MOTIFS)[number];
 export type Letter = (typeof LETTERS)[number];
-export type UniformStyle = (typeof UNIFORMS)[number];
+export type UniformStyle = (typeof UNIFORMS)[number] | (typeof REWARD_UNIFORMS)[number];
 export type MenuStyle = (typeof MENUS)[number];
 
 export interface Brand {
@@ -48,11 +55,11 @@ export function parseBrand(code: string | undefined, fallback: Brand): Brand {
   const [, shape, motif, letter, p, a, uniform, u, menu] = code.split(".");
   return {
     shape: one(SHAPES, shape, fallback.shape),
-    motif: one(MOTIFS, motif, fallback.motif),
+    motif: one<Motif>([...MOTIFS, ...REWARD_MOTIFS], motif, fallback.motif),
     letter: one(LETTERS, letter, fallback.letter),
     primary: `#${p}`,
     accent: `#${a}`,
-    uniform: one(UNIFORMS, uniform, fallback.uniform),
+    uniform: one<UniformStyle>([...UNIFORMS, ...REWARD_UNIFORMS], uniform, fallback.uniform),
     uniformColour: `#${u}`,
     menu: one(MENUS, menu, fallback.menu),
   };
@@ -62,6 +69,7 @@ export function parseBrand(code: string | undefined, fallback: Brand): Brand {
 export interface UniformPatch { body?: string; apron?: string; shirt?: boolean; trim?: string; hatColour?: string }
 
 const WHITES = "#f6f1e7";
+const BISTRO = "#2f2a26";
 
 /**
  * How the house uniform dresses someone. Chefs keep their whites and toque and wear the colour as a neckerchief (and the
@@ -69,13 +77,15 @@ const WHITES = "#f6f1e7";
  * or neckerchief.
  */
 export function uniformPatch(role: StaffRole, style: UniformStyle, colour: string, accent: string): UniformPatch {
-  if (role === "chef") return style === "apron" ? { trim: colour, apron: colour } : { trim: colour };
+  if (role === "chef") return style === "apron" || style === "bistro" ? { trim: colour, apron: colour } : { trim: colour };
   const cap = role === "server" || role === "bar" ? { hatColour: colour } : {};
   switch (style) {
     case "apron": return { body: WHITES, shirt: false, apron: colour, trim: accent, ...cap };
     case "tee": return { body: colour, shirt: false, apron: undefined, trim: undefined, ...cap };
     case "shirt": return { body: colour, shirt: false, apron: undefined, trim: accent, ...cap };
     case "waistcoat": return { body: colour, shirt: true, apron: undefined, trim: accent, ...cap };
+    // Round 15 (D): a dark waistcoat over a white shirt, the long apron in the uniform colour, the accent at the collar.
+    case "bistro": return { body: BISTRO, shirt: true, apron: colour, trim: accent, ...cap };
   }
 }
 

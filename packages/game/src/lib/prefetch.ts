@@ -37,6 +37,10 @@ const DAY: Record<string, () => Promise<unknown>> = {
   "components/RegularOfMonth": () => import("../components/RegularOfMonth"),
   "screens/GameOver": () => import("../screens/GameOver"),
   "lib/voicesMemo": () => import("../lib/voicesMemo"),
+  // R15-D: the book of firsts (its fold after each day, the Restaurant tab entry, the Evening line, the book)
+  "lib/milestones": () => import("../lib/milestones"),
+  "screens/Milestones": () => import("../screens/Milestones"),
+  "screens/MilestonesBook": () => import("../screens/MilestonesBook"),
   // the header's sheets and saving to a file
   "components/SettingsBody": () => import("../components/SettingsBody"),
   "components/WordsDialog": () => import("../components/WordsDialog"),

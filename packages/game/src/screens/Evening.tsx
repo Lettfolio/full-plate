@@ -8,6 +8,9 @@ import { Suspense, useState } from "react";
 const PostcardButton = lazyRetry(() => import("../components/PostcardDialog").then((m) => ({ default: m.PostcardButton })));
 // Round 12 (E): the blogger's review, the regulars tonight and tomorrow's gossip (lazy; components/EveningExtras.tsx).
 const EveningExtras = lazyRetry(() => import("../components/EveningExtras").then((m) => ({ default: m.EveningExtras })));
+// R15-D: the book of firsts' one line (and, on a year's last night, its review).
+const MilestonesEvening = lazyRetry(() => import("./Milestones").then((m) => ({ default: m.MilestonesEvening })));
+import { unlocked as rewardsUnlocked } from "../lib/milestoneRewards";
 import { FatigueNote } from "../components/FatigueNote";
 import { restockLines } from "./planning/stockNeeds";
 import { dishDays, lastStaffedDay, WALKOUTS_FOR_TABLE_TIP, worstDish, zeroNightCause, ZERO_HEADLINE } from "../lib/evening";
@@ -335,7 +338,7 @@ export function Evening({ game, result, onNext, onGoTo, onAct, nextLabel, send, 
         <div className="evening__head beathead">
           <DayRhythm beat="evening" weekday={WEEKDAY_NAMES[weekdayIndex(r.day)]!} />
           <h1 title={`Day ${r.day + 1} · ${dateLabel(r.day)}`}>{zero ? ZERO_HEADLINE[zero].title : good ? (r.averageRating >= 4 ? "What a night!" : "Doors closed, money in the till.") : "A tough night."}</h1>
-          {/* R12-B */}<Suspense fallback={null}><PostcardButton game={game} result={r} /></Suspense>
+          {/* R12-B */}<Suspense fallback={null}><PostcardButton game={game} result={r} gold={rewardsUnlocked(meta?.milestones, "frame").length > 0} /></Suspense>
         </div>
         {zero && <p className="callout callout--warn" style={{ gridColumn: "1 / -1", margin: 0 }} role="note" data-testid="zero-night">{ZERO_HEADLINE[zero].line}</p>}
         {/* Round 6: tonight's one tip comes first, across both columns (round 5's rota tip is one of them). */}
@@ -352,6 +355,7 @@ export function Evening({ game, result, onNext, onGoTo, onAct, nextLabel, send, 
 
         <div className="stack">
           {game.phase !== "gameover" && <Restock game={game} send={send} inspection={!!meta?.stars && !meta.stars.ending && inSeason(meta.stars, game.day + 1)} stars={meta?.stars?.guides.michelin.stars ?? 0} />}
+          {/* R15-D */}{meta && <Suspense fallback={null}><MilestonesEvening game={game} result={r} meta={meta} /></Suspense>}
           <PathCards game={game} {...(meta ? { meta } : {})} {...(sendEmpire ? { sendEmpire } : {})} shiftSummary={shiftSummary ?? null} />
           {covered.length > 0 && (
             <div className="card tip tip--amber">

@@ -9,7 +9,7 @@
  * (the "saveCheck" chunk, with the validators): the main chunk never carries it.
  */
 import {
-  anyJson, arr, bool, day, fail, id, int, money, name, num, obj, oneOf, opt, rec, SchemaError, str, text, type Check,
+  anyJson, arr, bool, day, fail, id, int, money, name, num, obj, oneOf, opt, rec, SchemaError, str, text, tryCheck, type Check,
 } from "@full-plate/sim-core/schema";
 import { validateGameState } from "@full-plate/sim-core/validate";
 import { handoverSchema, ownerPerksSchema, validateCareerState } from "@full-plate/sim-career/validate";
@@ -50,6 +50,28 @@ const customDish: Check<CustomDish> = (v, at) => {
   return problems.length ? fail(at, problems[0]!) : d;
 };
 const command: Check = obj({ type: id }, anyJson);
+
+/** Round 15 (D): the book of firsts (MilestonesMemo, paths.ts). A bad one is dropped (it rebuilds), never the save. */
+const msRec: Check = (v, at) => {
+  if (!Array.isArray(v) || v.length < 2 || v.length > 3) return fail(at, "not a record");
+  return v.map((x, i) => int(i === 0 ? -1 : -1e12, 1e12)(x, `${at}[${i}]`));
+};
+const msDay = int(-1, 1e6);
+export const milestonesSchema = obj({
+  v: oneOf(1), seed: int(0, 0xffffffff), day: msDay, from: int(0, 1e6),
+  got: rec((v, at) => {
+    if (!Array.isArray(v) || v.length !== 2) return fail(at, "not an entry");
+    return [msDay(v[0], `${at}[0]`), str(120)(v[1], `${at}[1]`)];
+  }, 100),
+  c: obj({ covers: int(0, 1e12), revenue: int(0, 1e15), open: int(0, 1e6), mine: int(0, 1e9), dish: rec(int(0, 1e9), 500) }, false),
+  run: obj({ prof: int(0, 1e6), full: int(0, 1e6) }, false),
+  rec: rec(msRec, 20, oneOf("best", "busy", "rated", "clean", "full", "prof", "shift", "quick")),
+  years: opt(arr(obj({
+    y: int(1, 10_000), from: int(0, 1e7), open: int(0, 400), covers: int(0, 1e9), revenue: int(-1e15, 1e15), profit: int(-1e15, 1e15), rating: int(0, 500),
+    best: opt(msRec), busy: opt(msRec),
+    dish: opt((v, at) => (Array.isArray(v) && v.length === 2 ? [id(v[0], `${at}[0]`), int(0, 1e9)(v[1], `${at}[1]`)] : fail(at, "not a dish"))),
+  }, false), 2000)),
+}, false);
 const empireEvent = obj({ day, kind: id, text, tone: oneOf("good", "bad", "info", "money"), siteId: opt(id), cityId: opt(id), regionId: opt(id) });
 
 /** PathMeta without the three sims' states (they have their own schemas). */
@@ -106,6 +128,8 @@ const metaSchema = obj<Omit<PathMeta, "career" | "empire" | "stars">>({
       open: opt(obj({ beat: int(1, 9), dishId: id, weekday: int(0, 6), since: day, from: day, triedDay: opt(day) }, false)),
     }, false), 20),
   }, false)),
+  // Round 15 (D): checked on its own below (a damaged book is dropped and rebuilt from the history).
+  milestones: opt(anyJson),
 }, false);
 
 /** A checked save; `repairs` says what the check fixed rather than refused (shown as a toast when a slot opens). */
@@ -118,6 +142,11 @@ export function validateLoaded(l: Loaded): CheckedLoaded {
   const { career, empire, stars, ...rest } = l.meta;
   const meta = metaSchema(rest, "meta") as PathMeta;
   if (meta.brand !== undefined && !BRAND_RE.test(meta.brand)) delete meta.brand;
+  if (meta.milestones !== undefined) {
+    const book = tryCheck(milestonesSchema, meta.milestones, "meta.milestones") as PathMeta["milestones"] | null;
+    if (book) meta.milestones = book;
+    else { delete meta.milestones; repairs.push("The book of firsts was damaged, so it starts again from what the game remembers."); }
+  }
   if (career) meta.career = validateCareerState(career);
   if (empire) meta.empire = validateEmpireState(empire);
   if (stars) meta.stars = validateStarsState(stars);

@@ -179,6 +179,47 @@ export interface PathMeta {
   cookbookRev?: number | undefined;
   /** Round 13 (D): the regulars' stories and the clipping as of `day`, so a game past day 400 keeps them. */
   voices?: VoicesMemo | undefined;
+  /** Round 15 (D): the book of firsts and records (lib/milestones.ts folds it after each day ends). */
+  milestones?: MilestonesMemo | undefined;
+}
+
+/**
+ * Round 15 (D): the book of firsts and records, folded from the history after each day (lib/milestones.ts). Only what
+ * the 400-day history can't give back is kept: when each milestone was earned (and one line about that day), running
+ * totals and streaks, the records, and a few numbers per finished year. Game-side only; the sim never reads it.
+ */
+export interface MilestonesMemo {
+  v: 1;
+  /** The game's seed when the book started (information only: an Empire site switch keeps the book). */
+  seed: number;
+  /** The last history day folded in. */
+  day: number;
+  /** The first history day the book read. Earned before it (an old save) = "before the book began" (day −1). */
+  from: number;
+  /** Earned: id → [day (−1 = before the book began), one line about that day]. */
+  got: Record<string, [number, string]>;
+  /** Lifetime totals the book keeps itself (an Empire site switch shows another site's stats). */
+  c: { covers: number; revenue: number; open: number; mine: number; dish: Record<string, number> };
+  /** Streaks running as of `day`: profitable open nights, full-house nights. */
+  run: { prof: number; full: number };
+  /** Records as [day, value, extra?] (see lib/milestones.ts RECORDS). */
+  rec: Partial<Record<MsRecordId, MsRec>>;
+  /** Finished years, oldest first. */
+  years?: MsYear[] | undefined;
+}
+export type MsRecordId = "best" | "busy" | "rated" | "clean" | "full" | "prof" | "shift" | "quick";
+export type MsRec = [number, number] | [number, number, number];
+export interface MsYear {
+  /** Year number from 1. */
+  y: number;
+  /** First day of the year the history still had (> the year's first day = partly before the book began). */
+  from: number;
+  open: number; covers: number; revenue: number; profit: number;
+  /** Mean of the open nights' ratings, ×100. */
+  rating: number;
+  best?: MsRec | undefined;
+  busy?: MsRec | undefined;
+  dish?: [string, number] | undefined;
 }
 
 /**

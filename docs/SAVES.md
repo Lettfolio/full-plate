@@ -252,3 +252,11 @@ arrived, and the shift's pay) and `Customer.compDish`. `DayResult.calls` keeps o
 `advanceDay` clears `calls` and every `shiftCall`; a mid-service save with a push running and someone on the way in
 reloads and plays on byte-identically (tested through the envelope and `checkedDecode` too). No game-side state: "Not
 now" on a prompt is UI memory for the night.
+
+## Round 15 — D: the book of firsts (`meta.milestones`)
+
+Optional `PathMeta.milestones` (`MilestonesMemo`, state/paths.ts), folded game-side after each day (lib/milestones.ts).
+Checked on its own in `saveCheck.ts` (`milestonesSchema`: ≤ 100 pages, a line ≤ 120 characters, ≤ 500 dishes, ≤ 20
+records, ≤ 2,000 years, every number bounded); a damaged book is **dropped, not the save**, with the repair note "The
+book of firsts was damaged, so it starts again from what the game remembers." Saves without one (every corpus save)
+back-fill on the first evening. The autosave key includes the book's day and page count. The sim state is untouched.

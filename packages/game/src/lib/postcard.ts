@@ -31,6 +31,8 @@ export interface PostcardInfo {
   review?: { text: string; rating: number } | undefined;
   /** Round 14 (E, U18): the best night so far (most profit of every day played, two or more days in). */
   best?: boolean;
+  /** Round 15 (D): the gold edge the book of firsts unlocks (her choice in the postcard sheet). */
+  gold?: boolean;
 }
 
 /** Round 14 (E, U18): `r` made more profit than every other day in `history` (and some profit at all). */
@@ -40,6 +42,7 @@ export function isBestNight(history: readonly DayResult[], r: DayResult): boolea
 }
 
 const INK = "#2b2622", SOFT = "#5c534a", PAPER = "#fffdf8", CREAM = "#fbf4e6";
+const GOLD = "#c9a227", GOLD_SOFT = "#e8cf74";
 const CHALK = "#f7f3ea", CHALK_SOFT = "#ddd6c6", BOARD = "#26302b", WOOD = "#8a5a35";
 
 // ── what goes on the card ──
@@ -263,6 +266,13 @@ export async function drawPostcard(info: PostcardInfo, size: PostcardSize, room:
     const maxLines = portrait ? 2 : Math.max(1, Math.floor((H - pad - 40 - y) / 32) + 1);
     wrapLines((s) => x.measureText(s).width, `“${info.review.text}”`, cw, Math.min(3, maxLines)).forEach((l, i) => x.fillText(l, cx, y + i * (portrait ? 40 : 32)));
   }
+  // Round 15 (D): the gold edge, over the style's own frame
+  if (info.gold) {
+    x.save();
+    x.strokeStyle = GOLD; x.lineWidth = 10; x.strokeRect(5, 5, W - 10, H - 10);
+    x.strokeStyle = GOLD_SOFT; x.lineWidth = 3; x.strokeRect(14, 14, W - 28, H - 28);
+    x.restore();
+  }
   // footer: the game's name, small
   x.fillStyle = m === "modern" ? SOFT : L.soft; x.font = `600 ${portrait ? 26 : 20}px Fredoka, Nunito, sans-serif`;
   x.textAlign = "right";
@@ -306,9 +316,9 @@ export async function sharePng(c: HTMLCanvasElement, filename: string, title: st
 }
 
 /** The whole postcard for a game: its brand (the page's, else the name's default), the room and the day's numbers. */
-export async function makePostcard(game: GameState, size: PostcardSize, result?: DayResult | null, brand?: Brand): Promise<HTMLCanvasElement> {
+export async function makePostcard(game: GameState, size: PostcardSize, result?: DayResult | null, brand?: Brand, gold = false): Promise<HTMLCanvasElement> {
   const b = brand ?? currentBrand() ?? resolveBrand(undefined, game.restaurantName);
-  const info = postcardInfo(game, b, result);
+  const info = { ...postcardInfo(game, b, result), ...(gold ? { gold: true } : {}) };
   const portrait = size === "portrait";
   // Round 14 (E, U18): the night's busiest moment of service (lib/floorFrame), not the empty room after closing
   const room = await roomPicture(floorFrameFor(info.day) ?? game, portrait ? 960 : 540, portrait ? 520 : 400);

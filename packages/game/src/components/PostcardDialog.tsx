@@ -10,22 +10,23 @@ import "../screens/planning/BrandTab.css";
  * Round 12 (B): "Postcard" — a preview of tonight's card (landscape 1200×630 or portrait 1080×1350) and "Save
  * postcard", which offers the PNG through the save-file path. The layout follows the brand's menu style.
  */
-export function PostcardDialog({ game, result, onClose }: { game: GameState; result?: DayResult | null | undefined; onClose: () => void }) {
+export function PostcardDialog({ game, result, onClose, gold: goldOk = false }: { game: GameState; result?: DayResult | null | undefined; onClose: () => void; gold?: boolean }) {
   const brand = useBrand();
   const [size, setSize] = useState<PostcardSize>("landscape");
+  const [gold, setGold] = useState(goldOk); // R15-D: the book of firsts' gold edge, on once earned (she can take it off)
   const [card, setCard] = useState<{ canvas: HTMLCanvasElement; url: string } | null>(null);
   const [note, setNote] = useState("");
   useEffect(() => {
     let live = true;
     setCard(null); setNote("");
-    void makePostcard(game, size, result, brand ?? undefined).then((canvas) => {
+    void makePostcard(game, size, result, brand ?? undefined, goldOk && gold).then((canvas) => {
       if (!live) return;
       let url = "";
       try { url = canvas.toDataURL("image/png"); } catch { /* no preview, can still try to save */ }
       setCard({ canvas, url });
     });
     return () => { live = false; };
-  }, [game, size, result, brand]);
+  }, [game, size, result, brand, gold, goldOk]);
   const fileName = postcardFileName(game.restaurantName, result?.day ?? game.history.at(-1)?.day ?? game.day, size);
   const save = async () => {
     if (!card) return;
@@ -53,6 +54,7 @@ export function PostcardDialog({ game, result, onClose }: { game: GameState; res
             <button key={s} className="seg__opt" role="radio" aria-checked={size === s} onClick={() => setSize(s)}>{s === "landscape" ? "Wide" : "Tall"}</button>
           ))}
         </div>
+        {goldOk && <label className="postcard__gold small"><input type="checkbox" checked={gold} onChange={(e) => setGold(e.target.checked)} />Gold edge</label>}
         <span className="small muted">{brand ? `${MENU_NAMES[brand.menu]} style — change it in Brand` : ""}</span>
       </div>
       <div className={`postcard__preview postcard__preview--${size}`}>
@@ -73,12 +75,12 @@ export function PostcardDialog({ game, result, onClose }: { game: GameState; res
 }
 
 /** The button that opens it (Evening, Restaurant tab). */
-export function PostcardButton({ game, result, className = "btn btn--sm" }: { game: GameState; result?: DayResult | null | undefined; className?: string }) {
+export function PostcardButton({ game, result, className = "btn btn--sm", gold = false }: { game: GameState; result?: DayResult | null | undefined; className?: string; gold?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button className={`${className} postcard__open`} onClick={() => setOpen(true)}>Postcard</button>
-      {open && <PostcardDialog game={game} result={result} onClose={() => setOpen(false)} />}
+      {open && <PostcardDialog game={game} result={result} gold={gold} onClose={() => setOpen(false)} />}
     </>
   );
 }
