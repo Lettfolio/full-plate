@@ -17,11 +17,12 @@ export interface Rule { path: string; read?: RuleLevel; write?: RuleLevel }
 
 /**
  * THE declaration (docs/COOP-NOTES.md "Round 14 — B" quotes it; a test checks the two match). Everything the game
- * shares lives under three per-player prefixes, each written only by the player whose id is the second segment:
+ * shares lives under four per-player prefixes, each written only by the player whose id is the second segment:
  *   fps/<uid>                      the player's "I share" marker; fps/<uid>/s<hash(code)>/snap one snapshot per share
  *   fpr/<uid>                      the player's own reviews of other people's shares (one entry per share)
  *   fpc/<uid>                      the player's co-op marker; fpc/<uid>/c<hash(code)>/host | guest one side of a session
- * Publisher's choice at v15: the three prefix rules say write "owner" (db.d.ts's "votes" pattern), not "self", so
+ *   fpb/<uid>                      (Round 15) the player's own daily-challenge scores for the friends' board
+ * Publisher's choice at v15: the prefix rules say write "owner" (db.d.ts's "votes" pattern), not "self", so
  * the artifact's owner can tidy junk with the data tool; no Editor or other player can write another player's subtree.
  * The root is raised to admin so a Contributor cannot fill the database with documents anywhere else.
  */
@@ -34,6 +35,9 @@ export const DB_RULES: Rule[] = [
   { path: "fpr/{self}", read: "view", write: "interact" },
   { path: "fpc", read: "view", write: "owner" },
   { path: "fpc/{self}", read: "view", write: "interact" },
+  // Round 15 (E): the daily challenge's board among friends — fpb/<uid>, the player's own best scores of the last 8 days
+  { path: "fpb", read: "view", write: "owner" },
+  { path: "fpb/{self}", read: "view", write: "interact" },
 ];
 
 /** The whole `capabilities` object the publisher passes (room topics as Round 13 declared them). */

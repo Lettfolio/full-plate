@@ -32,6 +32,7 @@ import { DECOR_SLOTS } from "../sim";
 import { fnv1a, runtime } from "./saveStore";
 import { sha256Hex } from "../lib/coop/sha256";
 import { prefsStorage } from "../lib/storage";
+import { CAPS, COUNTS, cachedList, capWrite, dropList, readCapped, sizeOf, usableRows } from "../lib/coop/limits";
 
 // ── the subset of db.d.ts used here (doc refs, ordered/limited queries, snapshots) ──
 export interface SDocSnap { id: string; exists: boolean; data(): Record<string, unknown> | undefined }
@@ -70,6 +71,13 @@ export function link(): Promise<Link> {
       return uid ? { db, uid } : { off: "signed-out" };
     } catch { return { off: "none" }; }
   })());
+}
+
+/** Round 15 (E): the `user` capability, or null (not inside claude.ai, or the view can't run it). Never rejects. */
+export async function runtimeUser(): Promise<{ isOwner(): Promise<boolean> } | null> {
+  const c = runtime();
+  if (!c) return null;
+  try { return ((await c.use("user")) as { isOwner(): Promise<boolean> } | null) ?? null; } catch { return null; }
 }
 
 /** The one line the buttons show where there is no db. */
@@ -163,6 +171,8 @@ export interface ShareSnapshot {
   week: { day: number; covers: number; walkouts: number; revenue: number; profit: number; rating: number; closed?: boolean }[];
   /** Round 12 (B) brand kit, if the game has one: carried as plain data, not rendered as HTML. Optional. */
   brand?: Record<string, string | number>;
+  /** Round 15 (E): how many milestones the game has ticked off (D's book counts them). Optional; 0–999. */
+  milestones?: number;
 }
 export const LIMITS = { tables: 24, menu: 40, staff: 40, reviews: 8, week: 7, text: 160 } as const;
 
@@ -175,7 +185,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const today = (now = Date.now()): string => new Date(now).toISOString().slice(0, 10);
 
 /** What a friend sees: the save stripped to what the visit draws (no cash, loan, stock, prefs, accounts or RNG). */
-export function buildSnapshot(game: GameState, now = Date.now(), brand?: Record<string, string | number>): ShareSnapshot {
+export function buildSnapshot(game: GameState, now = Date.now(), brand?: Record<string, string | number>, milestones?: number): ShareSnapshot {
   const decor: ShareSnapshot["decor"] = {};
   for (const [slot, v] of Object.entries(game.decor?.slots ?? {})) if (v) decor[slot as DecorSlot] = { itemId: v.itemId, since: v.since };
   return {
@@ -192,8 +202,11 @@ export function buildSnapshot(game: GameState, now = Date.now(), brand?: Record<
       day: d.day, covers: d.covers, walkouts: d.walkouts, revenue: d.revenue, profit: d.profit, rating: Math.round(d.averageRating * 10) / 10, ...(d.closed ? { closed: true } : {}),
     })),
     ...(brand ? { brand } : {}),
+    ...(typeof milestones === "number" && Number.isFinite(milestones) ? { milestones: Math.max(0, Math.min(MAX_MILESTONES, Math.round(milestones))) } : {}),
   };
 }
+/** Round 15 (E): the most milestones a snapshot may claim (D's book has far fewer). */
+export const MAX_MILESTONES = 999;
 
 /** The newest reviews the sim wrote, from the last three nights' results. */
 function recentReviews(game: GameState): ShareSnapshot["reviews"] {
@@ -257,6 +270,8 @@ export function checkSnapshot(raw: unknown, known: Known): ShareSnapshot | null 
       revenue: int(d.revenue, -1e9, 1e9), profit: int(d.profit, -1e9, 1e9), rating: num(d.rating, 0, 5), ...(d.closed === true ? { closed: true } : {}),
     })),
     ...(Object.keys(brand).length ? { brand } : {}),
+    // Round 15 (E): a whole number in range or nothing (a string, a fraction, a negative or a huge count is dropped)
+    ...(typeof o.milestones === "number" && Number.isInteger(o.milestones) && o.milestones >= 0 && o.milestones <= MAX_MILESTONES ? { milestones: o.milestones } : {}),
   };
   return snap;
 }
@@ -287,14 +302,38 @@ export const mePath = (uid: string) => `data/users/${uid}/r12/g/social`;
 /** The game a share belongs to: the same restaurant across saves and devices (seed, street and name). */
 export const gameKey = (g: Pick<GameState, "seed" | "districtId" | "restaurantName">): string => fnv1a(`${g.seed}|${g.districtId}|${g.restaurantName}`);
 
-/** The ids under `root` whose check letters fit `code`: who could have shared or be hosting it. */
-export async function codeOwners(db: SDb, root: "fps" | "fpc", code: string): Promise<string[]> {
-  const s = await db.collection(root).limit(1000).get();
-  return s.docs.map((d) => d.id).filter((id) => codeFits(code, id));
+/**
+ * Round 15 (E): a marker as a reader accepts it — the right kind, under its cap (limits.ts), a co-op marker's join list
+ * no longer than a real one. A refused marker's owner can't be found by a code (which only hurts its writer).
+ */
+export function checkMarker(root: "fps" | "fpc", raw: unknown): true | null {
+  const o = obj(raw);
+  if (root === "fps") return o.kind === "fp-pub" ? true : null;
+  if (o.kind !== "fp-coop-me") return null;
+  return o.j === undefined || (Array.isArray(o.j) && o.j.length <= COUNTS.joins && o.j.every((x) => typeof x === "string" && x.length <= 40)) ? true : null;
+}
+/** How long a list of markers is reused before it is read again (a lookup that finds nothing reads it afresh once). */
+export const MARKERS_MS = 20_000;
+/**
+ * The ids under `root` whose check letters fit `code`: who could have shared or be hosting it. Round 15 (E): the marker
+ * list comes from this session's cache when it is fresh, oversized or malformed markers are skipped (and remembered),
+ * and only a lookup that finds nobody reads the list again.
+ */
+export async function codeOwners(db: SDb, root: "fps" | "fpc", code: string, now = Date.now()): Promise<string[]> {
+  const kind = root === "fps" ? "pub" : "coopMe";
+  const pick = (docs: SDocSnap[]) => usableRows(db, root, kind, docs, (id, raw) => (UIDISH.test(id) && checkMarker(root, raw) ? id : null)).filter((id) => codeFits(code, id));
+  const first = pick(await cachedList(db, root, MARKERS_MS, now));
+  if (first.length) return first;
+  dropList(db, root);
+  return pick(await cachedList(db, root, MARKERS_MS, now));
 }
 /** Write my marker if it isn't there (one read, at most one write). */
 export async function ensureDoc(db: SDb, path: string, body: Record<string, unknown>): Promise<void> {
-  if (!(await db.doc(path).get()).exists) await db.doc(path).set(body);
+  const s = await db.doc(path).get();
+  // Round 15 (E): a marker of mine that was stuffed or damaged (by an old build, or by hand) is put right
+  if (s.exists && sizeOf(s.data()) <= CAPS.pub) return;
+  await db.doc(path).set(body);
+  dropList(db, path.split("/")[0]!);
 }
 
 // ── reviews ──
@@ -315,7 +354,11 @@ export const MAX_MY_REVIEWS = 30;
 
 // ── my private record ──
 export interface CoopNote { role: "host" | "guest"; host: string; exp: number }
-export interface Me { shares: Record<string, string>; coop: Record<string, CoopNote> }
+/**
+ * `names` (Round 15, E): the restaurant's name for each shared game key, so a game deleted on a device that has no copy
+ * of it can still be matched to its share (lib/socialLife.ts). Optional: older records have none.
+ */
+export interface Me { shares: Record<string, string>; coop: Record<string, CoopNote>; names?: Record<string, string> }
 const ME_LOCAL = "full-plate:social:v1";
 const MAX_ME = 60;
 /** Most a player shares at once (one per game). */
@@ -325,8 +368,8 @@ const meLocalKey = (uid: string) => `${ME_LOCAL}:${fnv1a(uid)}`;
 function readLocalMe(uid: string): Me {
   try {
     const o = obj(JSON.parse(prefsStorage().getItem(meLocalKey(uid)) ?? "{}"));
-    return { shares: strMap(o.shares), coop: coopMap(o.coop) };
-  } catch { return { shares: {}, coop: {} }; }
+    return { shares: strMap(o.shares), coop: coopMap(o.coop), names: strMap(o.names) };
+  } catch { return { shares: {}, coop: {}, names: {} }; }
 }
 function strMap(v: unknown): Record<string, string> {
   const out: Record<string, string> = {};
@@ -350,18 +393,19 @@ export async function readMe(l: { db: SDb; uid: string }): Promise<Me> {
     if (!s.exists) return local;
     const d = obj(s.data());
     // the account copy wins (it follows the player across devices); this device's copy fills in when it has none
-    return { shares: strMap(d.shares), coop: { ...local.coop, ...coopMap(d.coop) } };
+    return { shares: strMap(d.shares), coop: { ...local.coop, ...coopMap(d.coop) }, names: { ...local.names, ...strMap(d.names) } };
   } catch { return local; }
 }
 export async function writeMe(l: { db: SDb; uid: string }, me: Me): Promise<void> {
-  const body = { kind: "fp-social", v: 2, shares: trimMap(me.shares), coop: trimMap(me.coop, 20) };
+  const names = Object.fromEntries(Object.entries(me.names ?? {}).filter(([k]) => k in me.shares));
+  const body = { kind: "fp-social", v: 2, shares: trimMap(me.shares), coop: trimMap(me.coop, 20), names: trimMap(names) };
   try { prefsStorage().setItem(meLocalKey(l.uid), JSON.stringify(body)); } catch { /* storage blocked */ }
   await l.db.doc(mePath(l.uid)).set(body);
 }
 
 // ── owner: share, re-share, stop ──
 /** Share (or re-share, overwriting) this game's snapshot. Returns its code. */
-export async function share(l: { db: SDb; uid: string }, game: GameState, opts: { now?: number; code?: () => string; brand?: Record<string, string | number> } = {}): Promise<string> {
+export async function share(l: { db: SDb; uid: string }, game: GameState, opts: { now?: number; code?: () => string; brand?: Record<string, string | number>; milestones?: number } = {}): Promise<string> {
   const me = await readMe(l);
   const key = gameKey(game);
   const had = me.shares[key];
@@ -369,9 +413,12 @@ export async function share(l: { db: SDb; uid: string }, game: GameState, opts: 
   if (fresh && Object.keys(me.shares).filter((k) => k !== key).length >= MAX_SHARES) throw { code: "quota_exceeded" };
   const code = fresh ? (opts.code ?? (() => newCode(l.uid)))() : had;
   if (!codeFits(code, l.uid)) throw { code: "invalid_argument" };
+  const snap = { ...buildSnapshot(game, opts.now, opts.brand, opts.milestones) };
+  capWrite("snap", snap); // Round 15 (E): never more than a reader would accept
   await ensureDoc(l.db, pubPath(l.uid), { kind: "fp-pub", v: 2 });
-  await l.db.doc(snapPath(l.uid, code)).set({ ...buildSnapshot(game, opts.now, opts.brand) });
-  if (had !== code) await writeMe(l, { ...me, shares: { ...me.shares, [key]: code } });
+  await l.db.doc(snapPath(l.uid, code)).set(snap);
+  const name = cleanLabel(game.restaurantName);
+  if (had !== code || me.names?.[key] !== name) await writeMe(l, { ...me, shares: { ...me.shares, [key]: code }, names: { ...me.names, [key]: name } });
   return code;
 }
 /** This game's share code, if it is shared (from my private record; the snapshot may have been removed since). */
@@ -415,23 +462,29 @@ export function hideVisitor(code: string, id: string): void {
  * path), my own id and hidden ones left out, dates in the future read as today, newest first, at most 50. Pruned by
  * count on read; nobody's document is deleted.
  */
-export function listReviews(docs: SDocSnap[], code: string, ownerId: string, hidden: readonly string[] = [], now = Date.now()): VisitReview[] {
+export function listReviews(docs: SDocSnap[], code: string, ownerId: string, hidden: readonly string[] = [], now = Date.now(), db: SDb | null = null): VisitReview[] {
   const key = slowKey("r", code);
   const day = today(now);
   const out: VisitReview[] = [];
-  for (const d of docs) {
-    if (d.id === ownerId || hidden.includes(d.id) || !UIDISH.test(d.id)) continue;
-    const body = obj(d.data());
-    if (body.kind !== "fp-visits") continue;
-    const r = checkReview(d.id, obj(body.r)[key]);
+  // Round 15 (E): a visitor's document over its cap, or with more entries than the game ever keeps, is refused whole
+  const rows = usableRows(db ?? null, "fpr", "visits", docs, (id, raw) => (UIDISH.test(id) && checkVisits(raw) ? { id, body: obj(raw) } : null));
+  for (const { id, body } of rows) {
+    if (id === ownerId || hidden.includes(id)) continue;
+    const r = checkReview(id, obj(body.r)[key]);
     if (r) out.push({ ...r, date: r.date > day ? day : r.date });
   }
   return out.sort((a, b) => (a.date === b.date ? (a.id < b.id ? -1 : 1) : a.date < b.date ? 1 : -1)).slice(0, MAX_REVIEWS);
 }
+/** Round 15 (E): a reviews document as the game writes one: its kind, at most 30 keys (`k`, which the owner's query matches), at most 30 entries. */
+export function checkVisits(raw: unknown): true | null {
+  const o = obj(raw);
+  if (o.kind !== "fp-visits" || (o.k !== undefined && (!Array.isArray(o.k) || o.k.length > COUNTS.reviews))) return null;
+  return Object.keys(obj(o.r)).length <= COUNTS.reviews ? true : null;
+}
 /** My share's reviews, live (`fpr` documents whose `k` lists this code's review key). */
 export function watchReviews(l: { db: SDb; uid: string }, code: string, next: (r: VisitReview[]) => void, error?: (code: string) => void, hidden: () => readonly string[] = () => hiddenVisitors(code)): () => void {
   return l.db.collection("fpr").where("k", "array-contains", slowKey("r", code)).limit(200).onSnapshot(
-    (s) => next(listReviews(s.docs, code, l.uid, hidden())),
+    (s) => next(listReviews(s.docs, code, l.uid, hidden(), Date.now(), l.db)),
     (e) => error?.(e.code),
   );
 }
@@ -442,8 +495,8 @@ export type Opened = { snap: ShareSnapshot; mine: boolean; ownerId: string } | {
 export async function openShare(l: { db: SDb; uid: string }, code: string, known: Known): Promise<Opened> {
   const found: { id: string; snap: ShareSnapshot }[] = [];
   for (const id of await codeOwners(l.db, "fps", code)) {
-    const s = await l.db.doc(snapPath(id, code)).get();
-    const snap = s.exists ? checkSnapshot(s.data(), known) : null;
+    // Round 15 (E): a snapshot over its cap or malformed is refused, and not fetched again this session
+    const snap = await readCapped(l.db, snapPath(id, code), "snap", (raw) => checkSnapshot(raw, known));
     if (snap) found.push({ id, snap });
   }
   if (found.length !== 1) return found.length ? { missing: true, muddled: true } : { missing: true };
@@ -475,6 +528,8 @@ export async function leaveReview(l: { db: SDb; uid: string }, code: string, r: 
   const keep = Object.entries(mine).filter(([k, v]) => k !== key && /^r[0-9a-f]{32}$/.test(k) && checkReview("", v))
     .sort((a, b) => String(obj(b[1]).date).localeCompare(String(obj(a[1]).date))).slice(0, MAX_MY_REVIEWS - 1);
   const entries = Object.fromEntries([[key, { stars, picks, nick: cleanNick(r.nick), date }], ...keep]);
-  await l.db.doc(visitsPath(l.uid)).set({ kind: "fp-visits", v: 2, k: Object.keys(entries), r: entries });
+  const body = { kind: "fp-visits", v: 2, k: Object.keys(entries), r: entries };
+  capWrite("visits", body);
+  await l.db.doc(visitsPath(l.uid)).set(body);
   return "sent";
 }

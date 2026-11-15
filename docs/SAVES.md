@@ -260,3 +260,17 @@ Checked on its own in `saveCheck.ts` (`milestonesSchema`: ≤ 100 pages, a line 
 records, ≤ 2,000 years, every number bounded); a damaged book is **dropped, not the save**, with the repair note "The
 book of firsts was damaged, so it starts again from what the game remembers." Saves without one (every corpus save)
 back-fill on the first evening. The autosave key includes the book's day and page count. The sim state is untouched.
+
+## Round 15 — E: the friends' board and the share registry
+
+Nothing in `GameState`, `PathMeta` or the save changes. New, all through `lib/storage.ts` prefs storage, each optional
+and read defensively (a missing or damaged value means "off" / "none"):
+
+- `full-plate:board:v1:on` — "1" when this device has joined the challenge board.
+- `full-plate:board:v1:pending` — at most 8 bests (one per day) waiting for their one more try after an offline post.
+- `full-plate:board:v1:ceil` — the exact score ceiling of each of the last 8 days this device built a challenge for.
+- `full-plate:nick:v1` — the nickname, already used by Visit a friend, now also the board's.
+
+The private share record (`data/users/<uid>/r12/g/social`, and its device copy) gains an optional `names` map (game
+key → restaurant name, kept only for games still shared) so a game deleted on a device without a copy can be matched to
+its share (COOP-NOTES "Round 15 — E"). Older records without it read as before.

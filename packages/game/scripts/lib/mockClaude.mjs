@@ -57,7 +57,11 @@ export function createMockStore({ latencyMs = 0, rules = DB_RULES, levels = {} }
 }
 
 /** Round 13 (F): one room service shared by every context that installs it. */
-export function createMockRoom({ latencyMs = 0, jitterMs = 0, loss = 0, topics = {}, levels = {}, seed = 1 } = {}) {
+export function createMockRoom({ latencyMs = 0, jitterMs = 0, loss = 0, topics = {}, levels = {}, seed = 1, guests = [], unvouched = [] } = {}) {
+  // Round 15 (E): `guests` — uids stamped guest: true (invited from outside the organization); `unvouched` — uids the
+  // platform doesn't vouch for (their messages and peers carry by: null, as room.d.ts allows)
+  const byOf = (uid) => (unvouched.includes(uid) ? null : uid);
+  const guestOf = (uid) => guests.includes(uid);
   const opts = { latencyMs, jitterMs, loss };
   const members = new Map(); // peer -> { uid, frame, rooms: Map<room, presence> }
   const stats = { emits: 0, delivered: 0, dropped: 0, refused: 0, presence: 0, bytes: 0, topics: {} };
@@ -66,7 +70,7 @@ export function createMockRoom({ latencyMs = 0, jitterMs = 0, loss = 0, topics =
   const rand = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const push = (peer, payload) => { const m = members.get(peer); if (m) m.frame.evaluate((x) => window.__fpRoomIn && window.__fpRoomIn(x), payload).catch(() => {}); };
   const later = (fn) => { const d = opts.latencyMs + rand() * opts.jitterMs; if (d <= 0) fn(); else setTimeout(fn, d); };
-  const peersOf = (room) => [...members].filter(([, m]) => m.rooms.has(room)).map(([peer, m]) => ({ peer, by: m.uid, presence: m.rooms.get(room) }));
+  const peersOf = (room) => [...members].filter(([, m]) => m.rooms.has(room)).map(([peer, m]) => ({ peer, by: byOf(m.uid), guest: guestOf(m.uid), presence: m.rooms.get(room) }));
   const tellPeers = (room, except = null) => { const list = peersOf(room); for (const p of list) { if (p.peer === except) continue; later(() => push(p.peer, { kind: "peers", room, peers: peersOf(room) })); } };
   const level = (uid) => levels[uid] ?? "interact";
   const may = (uid, topic) => { const need = topics[topic] ?? "admin"; const have = level(uid); return have === "admin" || (need === "interact" && have === "interact"); };
@@ -84,7 +88,7 @@ export function createMockRoom({ latencyMs = 0, jitterMs = 0, loss = 0, topics =
         stats.emits++; stats.bytes += size; stats.topics[msg.topic] = (stats.topics[msg.topic] ?? 0) + 1;
         for (const [peer, o] of members) {
           if (!o.rooms.has(msg.room)) continue;
-          const out = { kind: "msg", room: msg.room, msg: { peer: msg.peer, by: uid, kind: "viewer", guest: false, topic: msg.topic, data: msg.data } };
+          const out = { kind: "msg", room: msg.room, msg: { peer: msg.peer, by: byOf(uid), kind: "viewer", guest: guestOf(uid), topic: msg.topic, data: msg.data } };
           if (peer === msg.peer) { push(peer, out); continue; }
           if (rand() < opts.loss) { stats.dropped++; continue; }
           stats.delivered++;
@@ -130,7 +134,7 @@ function roomPage() {
     } else if (x.kind === "peers") {
       const old = new Map(r.peers.map((p) => [p.peer, p]));
       const now = Date.now();
-      const next = x.peers.map((p) => { const o = old.get(p.peer); const same = o && JSON.stringify(o.presence) === JSON.stringify(p.presence); return same ? o : freeze({ peer: p.peer, by: p.by, isMe: p.peer === me, sameTab: p.peer === me, kind: "viewer", guest: false, presence: freeze({ ...p.presence }), updatedAt: now }); });
+      const next = x.peers.map((p) => { const o = old.get(p.peer); const same = o && JSON.stringify(o.presence) === JSON.stringify(p.presence); return same ? o : freeze({ peer: p.peer, by: p.by, isMe: p.peer === me, sameTab: p.peer === me, kind: "viewer", guest: !!p.guest, presence: freeze({ ...p.presence }), updatedAt: now }); });
       const ids = new Set(next.map((p) => p.peer));
       const change = { peers: freeze(next), joined: next.filter((p) => !old.has(p.peer)), left: r.peers.filter((p) => !ids.has(p.peer)), updated: next.filter((p) => old.has(p.peer) && old.get(p.peer) !== p) };
       r.peers = change.peers;

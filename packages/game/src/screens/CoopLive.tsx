@@ -76,6 +76,12 @@ function watchPartner(room: NamedRoomLike, partner: () => string | null, into: {
   return () => { stop(); clearInterval(t); };
 }
 
+/**
+ * Round 15 (E): what both screens say when the platform never vouched for who sent the live messages (Sender.by null):
+ * live play fails closed rather than trusting whoever spoke first.
+ */
+export const UNVOUCHED_LINE = "Live play couldn't confirm who your friend is on this page (the platform didn't say who sent the messages), so it's the turn-based day.";
+
 // ───────────────────────── the layer over the stage ─────────────────────────
 
 interface LayerInfo {
@@ -281,6 +287,7 @@ export function HostLive({ game, send, api, code, live, writer, guestNick, guest
         now: () => performance.now(),
       }, { nonce: live.nonce, hostRole });
       host.setMe(j.me);
+      host.requireAccount = true; // Round 15 (E): only the account the lobby names, never the first sender
       host.setPartner(partner$.current);
       host.setGame(game$.current);
       engine.current = host;
@@ -290,6 +297,7 @@ export function HostLive({ game, send, api, code, live, writer, guestNick, guest
       let lastStatus = "";
       const t = setInterval(() => {
         host.pump();
+        if (host.failClosed) { finish("lost", UNVOUCHED_LINE); return; }
         const st = host.status;
         const k = `${st.guest}|${st.rtt}|${st.slow}|${st.benched}`;
         if (k !== lastStatus) { lastStatus = k; bump((x) => x + 1); }
@@ -405,13 +413,17 @@ export function GuestLive({ code, live, hostNick, onExit, dbOver = null, hostId 
         now: () => performance.now(),
       }, { nonce: live.nonce, role });
       g.setMe(j.me);
+      g.requireAccount = true; // Round 15 (E): only the host the code led to, never the first sender
       g.setPartner(partner$.current);
       g.onChange = () => bump((x) => x + 1);
       engine.current = g;
       const t0 = performance.now();
-      stops = [j.room.on(TOPIC.st, (m) => g.hear(m)), j.room.on(TOPIC.emo, (m) => g.hear(m)), watchPartner(j.room, () => g.partnerPeer, spot)];
+      stops = [j.room.on(TOPIC.st, (m) => g.hear(m)), j.room.on(TOPIC.emo, (m) => g.hear(m)), watchPartner(j.room, () => g.partnerPeer, spot),
+        // Round 15 (E): the host's page leaving the room is the quickest sign they have gone
+        j.room.onPeers((c) => { for (const p of c.left) g.partnerLeft(p.peer); })];
       const t = setInterval(() => {
         g.pump();
+        if (g.failClosed) setProblem(UNVOUCHED_LINE);
         if (devSwitches()) window.__fpCoopLive = { side: "guest", rtt: g.status.rtt, refused: g.refused, seconds: (performance.now() - t0) / 1000, status: g.status };
       }, PUMP_MS);
       stops.push(() => clearInterval(t));
@@ -433,13 +445,14 @@ export function GuestLive({ code, live, hostNick, onExit, dbOver = null, hostId 
     return {
       partner: hostNick, partnerRole: e?.base?.hostRole ?? (role === "server" ? "chef" : "server"), rtt: e?.status.rtt ?? null,
       note: !e ? null
+        : e.status.host === "gone" ? `${hostNick} seems to have gone: their page has left the live shift.`
         : e.status.host === "quiet" ? `Lost touch with ${hostNick}… hang on.`
         : e.status.benched ? `Too many dropped plates tonight: the team has your ${role === "server" ? "tables" : "tickets"} till close.`
         : !e.status.on ? `${hostNick} can't hear you yet: the team has your ${role === "server" ? "tables" : "tickets"} for now.`
         : e.status.rtt !== null && e.status.rtt > 400 ? `The link is slow (${e.status.rtt} ms): ${hostNick} may finish on their own.`
         : hostCallNote(hostNick, e.floor),
       emote: e?.emote ?? null, onEmote: (id) => e?.sendEmote(id),
-      ...(e?.status.host === "quiet" ? { action: { label: "Back to the co-op day", run: () => { e.leave(); onExit("lost"); } } } : {}),
+      ...(e?.status.host === "quiet" || e?.status.host === "gone" ? { action: { label: "Back to the co-op day", run: () => { e.leave(); onExit("lost"); } } } : {}),
     };
   };
   const read = useCallback(() => readRef.current(), []);

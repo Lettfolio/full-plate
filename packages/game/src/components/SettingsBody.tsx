@@ -8,6 +8,7 @@ import { ConfirmDialog, Dialog } from "./Dialog";
 import { Icon, type IconName } from "./Icon";
 import { VolumeSlider } from "./VolumeSlider";
 import type { SavedWhere, SettingsProps } from "./Settings";
+import { SharedSpaceRow } from "../screens/SharedSpace"; // R15-E
 
 const SAVED_SAY: Record<SavedWhere, string> = {
   account: "Saved to your account ✓",
@@ -102,6 +103,8 @@ export function SettingsBody({ onQuit, onNewGame, saveName, onSave, onSaveFile, 
             </label>
           )}
           {/* R13-C */}
+          {/* R15-E: the artifact owner's look at what friends have stored (nothing for anyone else) */}
+          <SharedSpaceRow />
           <div className="sheet__game">
             <p className="small muted">Your game saves itself every morning and every evening.</p>
             {onQuit || onNewGame ? (

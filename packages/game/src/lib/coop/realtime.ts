@@ -54,6 +54,10 @@ export const ACT_MIN_MS = 80;
 /** A guest heard nothing from for this long is away (the sim's fallback takes the role); the host likewise for the guest. */
 export const QUIET_MS = 3000;
 export const HOST_QUIET_MS = 5000;
+/** Round 15 (E): nothing from the pinned host for this long (or their page left the room): they seem to have gone. */
+export const HOST_GONE_MS = 20_000;
+/** Round 15 (E): this many tagged messages the platform didn't vouch for (Sender.by null), and no pin: live play fails closed. */
+export const UNVOUCHED_LIMIT = 6;
 /** A round trip above this, sustained, offers the turn-based day instead. */
 export const SLOW_MS = 400;
 export const SLOW_SUSTAIN_MS = 8000;
@@ -106,6 +110,11 @@ export interface RoomMsg {
   isMe: boolean;
   sameTab: boolean;
   kind: "viewer" | "agent";
+  /**
+   * Round 15 (E): room.d.ts's "invited from outside the organization" stamp. Display data, never authority: a guest is
+   * pinned on exactly the same terms as anyone (their `by` must be the account the lobby names); absent = false.
+   */
+  guest?: boolean;
   topic: string;
   data?: unknown;
 }
@@ -559,6 +568,15 @@ abstract class End {
   private emoOut: { id: EmoteId; n: number; tries: number; at: number } | null = null;
   /** Messages refused (bad tag, unpinned peer, malformed): the tests read it. */
   refused = 0;
+  /**
+   * Round 15 (E): pin ONLY the account the lobby names (`setPartner`), never "the first tagged sender". The screens set
+   * it; a sender the platform didn't vouch for (`by` null) is refused and counted in `unvouched`, and once
+   * UNVOUCHED_LIMIT of them arrive with nobody pinned, `failClosed` says so and the screen ends live play with a clear
+   * line. Off (the Round 13–14 fallback) only for wire-format tests that never name a partner.
+   */
+  requireAccount = false;
+  unvouched = 0;
+  get failClosed(): "unvouched" | null { return this.requireAccount && !this.pin && this.unvouched >= UNVOUCHED_LIMIT ? "unvouched" : null; }
   constructor(protected nonce: string, protected emit: (topic: string, data: unknown) => void, protected clock: () => number) {}
   protected tag(peer: string): string {
     let t = this.tags.get(peer);
@@ -604,6 +622,8 @@ abstract class End {
     // the same account on a new page may take its pin back with any message (its hello may have been lost)
     if (!mayPin && !(this.pin && this.pin.by !== null && this.pin.by === m.by)) { this.refused++; return false; }
     const want = this.partner.by;
+    // Round 15 (E): fail closed — no named account, or a sender nobody vouched for, is never pinned
+    if (this.requireAccount && (want === null || m.by === null)) { if (m.by === null) this.unvouched++; this.refused++; return false; }
     if (want !== null && m.by !== want) { this.refused++; return false; }
     const p = this.pin;
     const free = !p
@@ -831,7 +851,8 @@ export class LiveHost extends End {
 // ───────────────────────── the guest ─────────────────────────
 
 export interface GuestIO { emit(topic: string, data: unknown): void; now(): number }
-export interface GuestStatus { host: "waiting" | "here" | "quiet"; rtt: number | null; on: boolean; ended: EndWhy | null; pending: number; benched: boolean }
+/** `host`: Round 15 (E) adds "gone" — nothing for HOST_GONE_MS, or the pinned host's page left the room. */
+export interface GuestStatus { host: "waiting" | "here" | "quiet" | "gone"; rtt: number | null; on: boolean; ended: EndWhy | null; pending: number; benched: boolean }
 
 export class LiveGuest extends End {
   base: Base | null = null;
@@ -863,6 +884,7 @@ export class LiveGuest extends End {
     const d = this.genuine(m);
     if (!d) return;
     if (!this.pinned(m, HOST_QUIET_MS, d.k === "base" || d.k === "st")) return;
+    this.left = false; // heard from the pinned host: still here, whatever the peer list said
     const now = this.clock();
     if (d.k === "end") {
       const why = END_WHYS.find((w) => w === d.why) ?? "done";
@@ -889,7 +911,10 @@ export class LiveGuest extends End {
     this.onChange?.();
   }
   /** A new host page (a reload) was pinned: its floors come with a new sequence. */
-  protected override repinned() { this.floor = null; }
+  protected override repinned() { this.floor = null; this.left = false; }
+  /** Round 15 (E): the room says the pinned host's page has left (the screen calls it from onPeers). */
+  private left = false;
+  partnerLeft(peer: string) { if (this.pin && this.pin.peer === peer) { this.left = true; this.pump(); } }
 
   /** The guest's own session produced results: keep them (filtered to the role) until the host acknowledges them. */
   send(results: readonly HandsOnResult[]) {
@@ -925,7 +950,10 @@ export class LiveGuest extends End {
     }
     this.flush(false);
     const quiet = this.floor !== null && now - this.heardSt > HOST_QUIET_MS;
-    if (quiet !== (this.status.host === "quiet")) { this.status = { ...this.status, host: quiet ? "quiet" : this.floor ? "here" : "waiting" }; this.onChange?.(); }
+    // Round 15 (E): gone — the pinned host's page left the room, or nothing at all from it (base or floor) for 20 s
+    const gone = !!this.pin && (this.left || now - this.pin.heard > HOST_GONE_MS);
+    const host: GuestStatus["host"] = gone ? "gone" : quiet ? "quiet" : this.floor ? "here" : "waiting";
+    if (host !== this.status.host) { this.status = { ...this.status, host }; this.onChange?.(); }
   }
 
   leave() { this.post(TOPIC.in, { k: "bye" }); this.status = { ...this.status, ended: "guest" }; }

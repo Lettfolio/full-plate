@@ -312,7 +312,7 @@ create documents anywhere else (before, any path was writable).
 so nothing is moved; the old paths are simply not read. A device whose private record still lists an R12 code gets a
 new code on its next share (`share` replaces any code whose check letters don't fit the owner).
 
-### The capability declaration (the publisher must pass this)
+### The capability declaration (Round 14 — superseded by "Round 15 — E" below, which adds the `fpb` rules)
 
 `scripts/lib/dbRules.ts` holds it (`CAPABILITIES`); a test checks this block matches it character for character:
 
@@ -419,3 +419,174 @@ no calls sends exactly the old message. The guest's HUD line (`hostCallNote`, Co
 kitchen: plates come faster but rougher for 40 more min." when nothing more urgent is up. No new trust: a guest still
 sends only results, and `checkResult` has no verb for a call (tested), so a guest can't make one. The host makes calls
 from the Service screen (Back to the office); on their station the calls wait.
+
+## Round 15 — E: the friends' board, limits on one's own shared space, the co-op gaps
+
+### The challenge board (`fpb/<uid>`)
+
+One document per player, `fpb/<their id>`, written only by them (or the artifact's owner): `{kind: "fp-board", v: 1,
+nick, d: {"YYYY-MM-DD": {s, f, c, m?}}}` — score, scenario fingerprint (lib/challenge.ts `fingerprintOf`), scenario
+version, goal met. Today and the seven days before; the writer drops older days, and a reader refuses a document with
+more than eight. One row per person per day by construction; the author is the id in the path. Opt-in ("Join the
+board" on the challenge screen); "Leave the board" deletes the document. Read with one list query when the board opens
+and on Refresh (at most every 30 s), never a live subscription.
+
+- **Names.** The nickname the player already chose for visiting (`cleanNick`), not the account's display name. The
+  `user` capability's `profile` scope was weighed and NOT declared: it would put real names (a 14-year-old's included)
+  in front of everyone who can open the artifact and adds a directory search the game doesn't need. Only ids (in
+  paths) and the chosen nickname are stored; a nickname can still be anything within the filter (Mallory can call
+  herself "Carol"), but she can't touch Carol's row.
+- **Trust.** Scores are what each player's game reported, and the board says so ("What each friend's game reported…
+  Nobody checks a score"). Refused, and counted under the list ("N scores left out"): over the day's ceiling
+  (`ceilingOf` — exact for a day this device built, else a loose bound with bills at £100: 75,420), another scenario
+  version, a fingerprint other than mine for that day (when I have one: a different build's restaurant). A document
+  over 2 KiB or malformed is refused whole and skipped for the rest of the page session.
+- **Absent and offline.** No db (GitHub Pages, signed out, an older platform): no board at all. A post that fails as
+  `unavailable` (or any transient code) is kept in prefs, one per day (the best), and tried once more when the board
+  next opens, and again only on the browser's `online` event — no timer, no retry storm. A refused write (a Viewer)
+  or a full database is not kept. Reading gives up after 10 s with "Can't reach the board just now" and Try again.
+
+### Limits inside one's own shared space (lib/coop/limits.ts)
+
+The rules decide who writes; nothing on the platform caps what a Contributor puts in their own subtree. So:
+
+| document | cap (JSON bytes) | count kept by the writer |
+| --- | --- | --- |
+| `fps/<uid>` share marker | 1 KiB | 1 |
+| `fps/<uid>/s…/snap` snapshot | 48 KiB | 12 (`MAX_SHARES`) |
+| `fpr/<uid>` reviews | 12 KiB | 30 entries, 30 keys |
+| `fpc/<uid>` co-op marker | 2 KiB | 20 join keys |
+| `fpc/<uid>/c…/host` | 32 KiB | 2 sessions hosted at once (a third ends the oldest) |
+| `fpc/<uid>/c…/guest` | 16 KiB | — |
+| `fpb/<uid>` board | 2 KiB | 8 days |
+
+The game never writes past a cap (`capWrite`; `DocWriter` won't send an oversized host/guest body). Every reader
+refuses a document over its cap, or not of the game's shape (a reviews document with more than 30 keys, a marker of
+the wrong kind), and remembers the refusal for the page session (per db handle): a refused path is never fetched
+again by a direct read (`readCapped`). Lists can't leave an id out — a query is delivered whole — so the marker list
+behind a code lookup is cached for 20 s (`codeOwners`: re-read only when the cached list finds nobody), the board is
+read on open and Refresh only, and a refused row is skipped without being parsed. The worst a stuffed document costs
+a reader is one download per lookup, bounded by how often a person asks, not by how often its writer rewrites it.
+A stuffed marker now makes only its writer unfindable; a stuffed reviews document drops only its writer's review.
+
+### Settings › Shared space (the artifact's own owner only)
+
+Shown when `user.isOwner()` is true (never on Pages, never to an Editor or a person granted Owner). One read of each
+of `fps`, `fpr`, `fpc`, `fpb`: every player with a document there, by their nickname, with each document's size,
+flagged first when over a cap or not the game's shape. **Remove…** → **Yes, remove** deletes that player's listable
+documents — what `write: "owner"` on the four prefixes allows. What it can't reach: snapshots and co-op session
+documents live in collections named after a hash of a code (`fps/<id>/s…`, `fpc/<id>/c…`) and the db lists only a
+collection whose name you know; removing the marker still makes every code of theirs open nothing until they share
+again. Junk a Contributor writes at a path the game never uses inside their own subtree can't be found from the page;
+the owner can delete the artifact's data with Claude's data tool if it ever matters.
+
+### Co-op gaps closed
+
+- **The host seems to have gone (turn-based day).** The host's page writes its document at least every 15 s while a
+  friend is in (Round 14's heartbeat). The guest's screen notes each change; nothing for 75 s (two missed pings plus
+  the db's 30 s fallback delivery) shows "Alice seems to have gone: their game hasn't answered for over a minute" with
+  **Keep waiting** and **Leave**. Checked every 15 s by a re-render; nothing is written.
+- **The host seems to have gone (live shift).** `LiveGuest` reports `host: "gone"` when the pinned host's page leaves
+  the named room (room `onPeers` `left`) or nothing at all (base or floor) has come from it for 20 s; the shift's note
+  says so, with **Back to the co-op day**. Hearing the host again clears it.
+- **A share deleted on another device.** Deleting a game with no copy on this device used to leave its share. Now
+  `forgetSlotSocial` tries this device's copy, then the slot's ACCOUNT copy (read like a save file, nothing written),
+  then the restaurant's name in the account's own private record (`Me.names`, written with each share from Round 15):
+  one recorded share of that name, and no other game of that name left in Your games → that share stops. Shares made
+  before Round 15 have no name until they are next updated.
+- **The live pin fails closed.** The screens build both engines with `requireAccount`: only the account the lobby
+  names (the path id) is pinned. A message the platform didn't vouch for (`Sender.by` null) is refused and counted;
+  after six with nobody pinned, both sides end live play with "Live play couldn't confirm who your friend is on this
+  page (the platform didn't say who sent the messages), so it's the turn-based day." The Round 13–14 "first tagged
+  sender" fallback remains only for engines that never name a partner (wire-format tests).
+- **`guest: true` peers** (invited from outside the organisation). Decided: no special path, in either direction. A
+  guest is pinned on exactly the same terms as anyone — their `by` must be the account the lobby names — and the flag
+  is never authority. In practice db.d.ts gives outside visitors `view`, so they can visit and read the board but
+  can't write a review, join a co-op day, post a score or send on the live topics (the screens say "ask for
+  Contributor access"); an outside Editor (`admin`) works like any Contributor. A guest the platform gives no id
+  (`by` null) fails closed as above. The mock room can stamp both (`createMockRoom({ guests, unvouched })`).
+
+### Visit
+
+`ShareSnapshot.milestones` (optional): a whole number 0–999 or nothing (`checkSnapshot` drops fractions, strings,
+negatives, huge counts). The visit card shows "N milestones reached" when present. `share(…, { milestones })` takes
+it; D's book supplies the number.
+
+### The capability declaration (the publisher must pass this)
+
+`scripts/lib/dbRules.ts` holds it (`CAPABILITIES`); a test checks this block matches it character for character. New
+against v15: the two `fpb` rules. `user` stays `{}` (no `profile` scope: see "Names").
+
+```json
+{
+  "db": {
+    "rules": [
+      {
+        "path": "",
+        "read": "view",
+        "write": "admin"
+      },
+      {
+        "path": "data/users/{self}",
+        "write": "interact"
+      },
+      {
+        "path": "fps",
+        "read": "view",
+        "write": "owner"
+      },
+      {
+        "path": "fps/{self}",
+        "read": "view",
+        "write": "interact"
+      },
+      {
+        "path": "fpr",
+        "read": "view",
+        "write": "owner"
+      },
+      {
+        "path": "fpr/{self}",
+        "read": "view",
+        "write": "interact"
+      },
+      {
+        "path": "fpc",
+        "read": "view",
+        "write": "owner"
+      },
+      {
+        "path": "fpc/{self}",
+        "read": "view",
+        "write": "interact"
+      },
+      {
+        "path": "fpb",
+        "read": "view",
+        "write": "owner"
+      },
+      {
+        "path": "fpb/{self}",
+        "read": "view",
+        "write": "interact"
+      }
+    ]
+  },
+  "user": {},
+  "downloads": true,
+  "room": {
+    "topics": {
+      "fp-in": "interact",
+      "fp-st": "interact",
+      "fp-emo": "interact"
+    }
+  }
+}
+```
+
+| path | Viewer / Commenter (`view`) | Contributor (`interact`) | Editor / granted Owner (`admin`) | the artifact's owner (`owner`) |
+| --- | --- | --- | --- | --- |
+| `fpb/<own id>` | read | read, write | read, write | read, write |
+| `fpb/<other>` | read | read | read | read, write |
+
+Everything else is as the Round 14 table has it. 10 rules (≤ 64).

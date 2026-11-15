@@ -88,3 +88,13 @@
 
 /* Round 13 (D): today's restaurant in its brand */
 .challenge__brand { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-left: 6px solid; border-radius: var(--radius-sm); background: var(--surface-inset); margin: 4px 0 8px; font-size: var(--fs-heading); }
+
+/* Round 15 (E): the friends' board */
+.challenge__board { display: flex; flex-direction: column; gap: 10px; }
+.challenge__boardday { gap: 8px; align-items: center; }
+.challenge__boarddate { text-align: center; font-weight: 700; font-size: var(--fs-body); }
+.challenge__boardlist .challenge__lname { min-width: 0; max-width: calc(100% - 90px); overflow-wrap: anywhere; }
+.challenge__boardme { gap: 8px; align-items: center; }
+.challenge__refresh { margin-left: auto; }
+.challenge-score__card .challenge__board { margin-top: 12px; text-align: left; }
+.challenge__side { display: flex; flex-direction: column; gap: var(--space-4, 16px); min-width: 0; }

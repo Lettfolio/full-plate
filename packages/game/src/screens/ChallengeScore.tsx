@@ -11,6 +11,8 @@ import {
   ceilingOf, clearRun, decodeScore, encodeScore, prettyCode, prettyDate, recordBest, scenarioFor, scoreOf, templateOf, todayKey, whyMissed, type Decoded,
 } from "../lib/challenge";
 import "./challenge.css";
+import { noteCeiling } from "../lib/challengeBoard";
+import { ChallengeBoard } from "./ChallengeBoard";
 
 interface Props {
   game: GameState;
@@ -29,6 +31,8 @@ export function ChallengeScore({ game, meta, onAgain, onTitle, titleLabel = "Tit
   const myFp = c.fp ?? 0;
   const code = encodeScore(c.date, score.total, myFp);
   const [newBest, setNewBest] = useState(false);
+  // Round 15 (E): the board mounts after the best is recorded (a child's effects run before this screen's own)
+  const [recorded, setRecorded] = useState(false);
   const done = useRef(false);
   useEffect(() => {
     if (done.current) return;
@@ -37,6 +41,8 @@ export function ChallengeScore({ game, meta, onAgain, onTitle, titleLabel = "Tit
     clearRun();
     const beat = recordBest({ date: c.date, score: score.total, template: sc.template, met: score.goal.met, fp: myFp });
     setNewBest(beat);
+    noteCeiling(c);
+    setRecorded(true);
     if (score.goal.met) playSfx("win");
   }, [c.date, score.total, score.goal.met, sc.template, myFp]);
 
@@ -92,6 +98,7 @@ export function ChallengeScore({ game, meta, onAgain, onTitle, titleLabel = "Tit
           {other && !other.ok && <p className="callout callout--warn" role="alert">{other.why}</p>}
           {other && other.ok && <Versus mine={score.total} myDate={c.date} myTitle={sc.title} theirs={other.score} theirDate={other.date} sameVersion={other.fp === myFp} />}
         </form>
+        {recorded && <ChallengeBoard today={todayKey()} />}
         <div className="challenge-score__buttons">
           <button className="btn btn--ghost btn--tap" onClick={onTitle}>{titleLabel}</button>
           <button className="btn btn--primary btn--xl" onClick={onAgain} autoFocus>Try again</button>

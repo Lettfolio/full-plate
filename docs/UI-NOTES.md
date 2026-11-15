@@ -3128,3 +3128,91 @@ lazy milestones chunk (already in `DAY` prefetch). The reviewer wires it.
 - The visit card's optional count (E's file this round) and the friends wiring (above).
 - The year review is a card on the evening, not a dialog that opens by itself (it would stack on the fork, chapter and
   event cards); it is on screen once per year end and always in the book.
+
+## Round 15 — E: Friends — a challenge board, limits on shared space, the co-op gaps
+
+**On screen.**
+- **Today's challenge › Friends' board** (intro screen, under "Your best days"; and on the score screen once the score
+  is recorded). A card: the honest label ("What each friend's game reported for the day's challenge. Nobody checks a
+  score; ones that can't be real are left out."), a day stepper (‹ Today › back through the last seven days), the rows
+  best first (nickname, "(you)", ✓ when the goal was met, the score), "N scores left out: …" when any were refused,
+  then **Join the board** (with the nickname field, the same nickname as Visit a friend) or "You're on the board as
+  Sam" with **Leave the board** → **Yes, take me off** / **Stay on**, a one-line status ("Your best is on the board.",
+  "Couldn't reach the board: your score goes up the next time it can.", "This link only lets you look…"), and
+  **Refresh** (at most one read every 30 s). Nothing at all where there is no db (GitHub Pages, signed out).
+- **Settings › Shared space** — only for the artifact's own owner: "Look at what friends have stored" opens a list of
+  players (nickname, or "No nickname"; "(you)"), each document's kind and size, flagged ones bordered and first with
+  "(too big)" / "(not the game's)", **Remove…** → **Yes, remove** / **Keep**, a note on what can't be listed, and
+  **Look again**.
+- **Co-op day, guest side:** "Alice seems to have gone: their game hasn't answered for over a minute. It may be closed,
+  or the page asleep." with **Keep waiting** and **Leave** (75 s of nothing from the host's page).
+- **Live shift, guest side:** "Alice seems to have gone: their page has left the live shift." with **Back to the co-op
+  day**; both sides: "Live play couldn't confirm who your friend is on this page (the platform didn't say who sent the
+  messages), so it's the turn-based day." when the platform never vouches for the sender.
+- **Visit:** "N milestones reached" under the restaurant's street and day, when the share carries the count.
+
+**Where the code lives.** `lib/challengeBoard.ts` (board: window, ceiling, posting, queue), `lib/boardDoc.ts` (the
+document check, sim-free), `screens/ChallengeBoard.tsx`; `lib/coop/limits.ts` (caps, refusals per page session,
+cached lists), `lib/coop/space.ts` + `screens/SharedSpace.tsx` (the Settings row) + `screens/SharedSpacePanel.tsx`
+(lazy); `state/share.ts` (marker check and cache in `codeOwners`, capped reads and writes, `Me.names`, `milestones`);
+`lib/coop/session.ts` (capped host/guest reads and writes, two hosted sessions at most); `lib/coop/realtime.ts`
+(`requireAccount`, `unvouched`/`failClosed`, `host: "gone"`, `partnerLeft`); `screens/CoopLive.tsx`,
+`screens/CoopShiftGuest.tsx`; `lib/socialLife.ts` (account copy, then name); `scripts/lib/dbRules.ts` (the `fpb`
+rules), `scripts/lib/mockClaude.mjs` (`guests`, `unvouched`). Design and the declaration: COOP-NOTES "Round 15 — E";
+storage keys: SAVES "Round 15 — E".
+
+**Settings.** One row, owner-only (above). No motion added; no sound.
+
+**Accessibility, phone.** Every board and panel control is a 44 px button or input (checked in the playtest); the day
+stepper's arrows have labels ("The day before", "The day after"); the day name is a polite live region; statuses use
+`role="status"`. No sideways scroll at 390×844, 844×390 or 1024×768 with the board, the joined state and the Shared
+space panel open. Phone CSS needed nothing new in `phone.css` (the board is a column card; the panel's rows wrap).
+
+**Numbers.**
+- Tests: 1,668 → 1,692 (+24, `round15.friends.test.tsx`; the Round 14 level-table test gains the `fpb` column).
+  `round11.loading` "a crash on the title … Delete" fails on this loaded machine (load ≈ 20) on the untouched base
+  too: it waits 60 ms for the lazy social clean-up chunk to import; it passes on a quiet machine. Nothing deleted.
+- Main chunk 165.08 → 165.15 kB (+0.06 kB: chunk-map entries; no main-chunk code). New lazy: `ChallengeBoard` 22.5 kB
+  (the board plus the challenge library both challenge screens share, which Vite now splits here), `SharedSpacePanel`
+  3.1 kB, `space` 1.5 kB; `SettingsBody` gains the owner check's row.
+- Type audit normal and large: 129 screens each, 0 text < 13 px, 0 errors, within baseline.
+- Probe: `clipped` 0 everywhere, `notAtTop` 0 on the second run. Both runs flagged `covered` on 1024×768-large (17 vs
+  13) and 768×1024-large, on Empire, service and Decorate screens this round doesn't touch; the untouched base build
+  (8eb6b8e), probed on the same machine at the same load, gives the same 17 and a `notAtTop` of its own. Not
+  re-baselined (no change of ours explains it).
+- Balance (200 seeds): typical 90.0 / balanced 98.5 / cheap 68.0 / premium 99.0 / nohire 0 / learner 98.0 /
+  decorator 88.0; `git diff 8eb6b8e -- packages/sim-* packages/handson` is empty.
+
+**Playtest** (`scripts/playtest-r15e.mjs`, the built dist on `vite preview` 127.0.0.1, the rule-enforcing mock, touch
+at 390×844, 844×390 and 1024×768; 0 page errors): friends' rows written as themselves; Mallory's impossible score and
+a padded board document left out with "1 score left out"; Mallory can't rewrite Bob's row; a Viewer can't post; Join
+posts Alice's best and ranks her; a reload writes nothing; Leave deletes her row; the owner's Settings shows Shared
+space, flags Mallory's 195 kB marker "too big", Remove deletes her marker and row and nobody else's; a Contributor sees
+no row; a build with no Claude link shows no board; (1024) the host closes the tab mid co-op day and the guest is told
+"Alice seems to have gone" after 90 s (75 s rule plus the mock's polling), Keep waiting puts it away.
+
+**Self-attack** (hostile Contributor "Mallory", hostile Viewer "Viv"):
+- Score: a post over the day's ceiling, from another scenario version or another build's fingerprint → left out and
+  counted; 9+ days, non-integer fields, wrong kind → the document refused whole; Bob's row rewritten or deleted by
+  Mallory → refused by the rules; a Viewer's post → refused, not queued. A score is still self-reported (S14-6 stands):
+  editing one's own localStorage best up to the ceiling shows; the label says what it is.
+- Space: a 200 kB marker → its owner can't be found, everyone else's codes still open, the marker list is read once per
+  20 s; a 100 kB snapshot → refused and never fetched again this session; 5,000 review keys → that review refused;
+  oversized writes by the game itself → refused before sending; a third hosted session → the oldest ended. The owner's
+  panel removes what the rules let it; a Contributor's remove is refused.
+- Reload mid-post: nothing pending is lost (pending is written only on a failed post; the next open re-posts the best).
+  Offline: one queued post, one retry on the next open, another only on `online`. Storage blocked: Join works for the
+  visit (on/off and the queue can't persist), the board still reads. Old saves: nothing in the save changed; a private
+  record without `names` reads as before.
+- Live: a sender with `by` null is never pinned; six of them end live play with the clear line; a `guest: true`
+  sender gets in only as the lobby's named account; the host's page leaving the room reads "gone".
+
+**Left out.**
+- Display names (`profile` scope): decided against (COOP-NOTES "Names").
+- A query can't skip a document by id, so a stuffed board or marker is still downloaded once per read; reads are on
+  tap or once per 20 s, never in a loop.
+- The owner can't list snapshots or co-op session documents (unknown collection names) nor junk at paths the game
+  never uses inside a player's subtree.
+- Matching a deleted account-only game by name works only for shares made or updated from this round on.
+- The real platform: whether `Sender.by` is ever null for a Contributor (now fail-closed either way), the rules with
+  two real accounts, `isOwner()` on the published artifact.
