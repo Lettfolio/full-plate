@@ -17,3 +17,7 @@
 .callpeek { background: var(--amber-wash, #fdf0d8); border-color: var(--amber, #e9a23b); }
 .callpeek__go { color: var(--ink); }
 .jumpin__calls { margin-top: 6px; }
+/* Round 15 review: at 4× with Bigger text a card landing at the top of the side column made the browser's scroll
+   anchoring scroll the column, carrying the clock and speed buttons out of view (B's re-baselined `covered`). The
+   column doesn't anchor: new cards push down from the top instead, and the speeds stay where she left them. */
+.service__side { overflow-anchor: none; }

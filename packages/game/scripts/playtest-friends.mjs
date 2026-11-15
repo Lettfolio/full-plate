@@ -89,7 +89,7 @@ try {
   log("3. the owner sees the visitor");
   check(await until(async () => (await a.locator(".visitors__item").count()) === 1), "Visitors list has the review");
   const row = await a.locator(".visitors__item").first().innerText();
-  check(/Bobb/.test(row) && /Lovely room/.test(row) && /come back/.test(row), `visitor row: ${row.replace(/\n/g, " | ")}`);
+  check(/Bob/.test(row) && /Lovely room/.test(row) && /come back/.test(row), `visitor row: ${row.replace(/\n/g, " | ")}`);
   await a.locator(".visitors").scrollIntoViewIfNeeded();
   await shot(a, "owner-visitors");
 
@@ -116,7 +116,7 @@ try {
   await attempt("delete Bob's review", "delete", "fpr/u_bob");
   for (let i = 0; i < 3; i++) await attempt(`forge review document #${i + 1} under a made-up id`, "set", `fpr/forged${i}`, { kind: "fp-visits", v: 2, k: [rkey], r: { [rkey]: { stars: 1, picks: [], nick: "Bobb", date: "2099-01-01" } } });
   await attempt("write junk anywhere else (the root is admin-only)", "set", "junk/x", { a: 1 });
-  // what she CAN do: one review of her own, under her own id (nicknames are free: she calls herself Bobb)
+  // what she CAN do: one review of her own, under her own id (nicknames are free: she picks "Bob" from the list too)
   await m.getByRole("button", { name: /Visit a friend/ }).click();
   await m.getByLabel("Friend's code").fill(shareCode);
   await m.getByLabel(/Your nickname/).selectOption("Bob");
@@ -133,7 +133,7 @@ try {
   check(rows.some((r) => /Lovely room/.test(r) && /come back/.test(r)), "Bob's real review is intact");
   await a.locator(".visitors").scrollIntoViewIfNeeded();
   await shot(a, "owner-visitors-intact-after-attack");
-  await a.getByRole("button", { name: /Hide Bobb's review/ }).nth(1).click(); // same day: listed by id, so Mallory's is second
+  await a.getByRole("button", { name: /Hide Bob.s review/ }).nth(1).click(); // same day: listed by id, so Mallory's is second
   check(await until(async () => (await a.locator(".visitors__item").count()) === 1), "Alice hides one visitor on her device");
   check(/Lovely room/.test(await a.locator(".visitors__item").first().innerText()), "the one left is Bob's");
   await shot(a, "owner-hid-one-visitor");
@@ -217,7 +217,7 @@ try {
 
   log("8. emotes");
   await b.getByRole("button", { name: /Send “Nice one”/ }).click();
-  check(await until(async () => /Bobb: Nice one/.test(await a.locator(".coopdock").innerText())), "host sees the guest's emote");
+  check(await until(async () => /Bob: Nice one/.test(await a.locator(".coopdock").innerText())), "host sees the guest's emote");
   await shot(a, "host-hears-emote");
   await a.locator(".coopdock").getByRole("button", { name: /Send “On fire”/ }).click();
   check(await until(async () => /Alice: On fire/.test(await b.locator(".coopguest").innerText())), "guest sees the host's emote");

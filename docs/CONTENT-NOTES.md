@@ -1473,3 +1473,20 @@ small (−2 / +1); fatigue compounds across days (an early +8 a push sank the pu
 dent wrecked morale (30 %). Sensible habits in `pickCall`: comp only a party of two or more under 25 patience; push on
 4+ orders waiting for a cook; call in once a night, a rested person (< 60 fatigue), 4+ parties queueing, before 18:00,
 with £3,000 to spare; send home only after 20:00 on a quiet floor.
+
+## Round 15 review: the `caller` habits, tuned (sim-core `pickCall`; no `CALLS` constant changed)
+
+At 200 seeds after the merge `caller` was 87.0 % against typical's 90.0 %, as B reported. Per seed (`bal1/*.csv`,
+same seeds), calls rescued 8 runs and lost 14 — and the lost ones died **late** (days 220–362), not early and
+under-staffed as B guessed. Re-running those seeds one kind at a time: every kind alone lost one or two, the full kit
+lost all eight; the money went on call-ins (about £3,400 a run at time and a half) and `ease` fired about 1.4 times a
+night (every quiet hour with a chef at 40+ fatigue). One pass, habits only:
+
+- **ease** only when a chef on the floor is at 60+ fatigue (was: whenever the floor gave the cause, 40+);
+- **call in** only with £20,000 to spare after the pay and five parties queueing (was £3,000 and four).
+
+Result (200 seeds, normal, 365 days): **caller 93.0 %** (typical 90.0), median month-12 cash **£47,620** against
+typical's £38,089 (B's habits: £47,305) — survival now inside the brief's band (≥ typical, ≤ typical + 4) and the
+cash advantage the same size B had. Comp, push and home habits as B left them. Every older strategy, every balance row
+and a game without calls are untouched (no constant a player meets changed). The per-kind and spam rows at 60 seeds
+are in REVIEW.md R15.7.

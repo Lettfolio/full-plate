@@ -283,3 +283,15 @@ per job and level, and so which levels are unlocked. `saveCheck` takes only thos
 them). The device keeps a copy at `full-plate:handson:bests:v1` (lib/storage); screens show the better of the two.
 The reducer's `handsOnBests` action sets it; it rides along with the next autosave (it is not part of the autosave key).
 `shiftSummary` may now carry `level` and `breakdown` (the schema's rest is anyJson, so old and new both pass).
+
+## Round 15 review
+
+- `meta.milestones` is checked on its own, after the rest of `meta`: a damaged book (D's schema) is dropped with
+  "The book of firsts was damaged…" instead of refusing the whole save (a 100 kB line in it used to). A book ahead of
+  the game (`day` or an earned day past `game.day`) or naming a milestone the game doesn't have is dropped with "The
+  book of firsts didn't match this game…", and starts again from the history; rewards follow the book.
+- The autosave key includes today's special and the van's count, so `SET_SPECIAL` / `EMERGENCY_ORDER` are saved when
+  made (A's reload note).
+- Device storage: `full-plate:msPending` — the friends moments (`friends_share`, `friends_coop`) noted while no owner
+  game was listening (a co-op guest comes in from the title); taken by the next owner game whose book has started.
+  `full-plate:nick:v1` now holds a name from the fixed list (`NICKS`); an older typed nickname reads as none.

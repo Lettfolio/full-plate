@@ -370,6 +370,11 @@
     order: 2; flex: 0 0 calc(100% - 30px); min-width: 0; margin: 0; scroll-snap-align: start; padding: 10px 12px;
     background: var(--surface-panel); border: 1.5px solid var(--border-subtle); border-radius: var(--radius-md); box-shadow: var(--elev-1);
   }
+  /* the special's chips a little tighter in the strip, so two dishes (and both board prices) share a line: the card was
+     the strip's tallest and pushed the tab content past the first screen on a day with a price to set */
+  html .morning .special__pick { padding: 6px 9px; font-size: 14px; gap: 3px; }
+  html .morning .special__picks, html .morning .special__price { gap: 5px; }
+  html .morning .special { padding: 10px 10px; }
 }
 
 /* A phone held sideways: very little height, plenty of width. */
